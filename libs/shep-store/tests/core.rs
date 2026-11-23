@@ -4688,7 +4688,9 @@ async fn start_task_persists_the_title_and_turn_options_across_reload()
     );
     let project_id = add_project(&mut core, repository.path().to_path_buf()).await?;
     let mut input = PromptInput::text("\n  Keep this title  \nsecond line");
-    input.model = Some("acme/qwen".into());
+    input.codex.model = Some("first-model".into());
+    input.codex.effort = Some("low".into());
+    input.codex_model_label = Some("First Model".into());
     let workspace = workspace_of(
         core.execute(Command::StartTask {
             project_id: project_id.clone(),
@@ -4698,32 +4700,52 @@ async fn start_task_persists_the_title_and_turn_options_across_reload()
         .await?,
     );
     assert_eq!(workspace.task.title, "Keep this title");
-    assert_eq!(workspace.task.model.as_deref(), Some("acme/qwen"));
+    assert_eq!(workspace.task.model.as_deref(), Some("first-model"));
+    assert_eq!(workspace.task.model_effort.as_deref(), Some("low"));
+    assert!(matches!(&workspace.transcript.first().ok_or("missing model notice")?.kind,
+        shep_harness_core::EntryKind::Notice { text, is_error: false }
+        if text == "Model changed to First Model · Low effort"
+    ));
     let task_id = TaskId::new(&workspace.task.id);
+    core.execute(Command::SetTaskOptions {
+        task_id: task_id.clone(),
+        model: workspace.task.model.clone(),
+        mode: Some("plan".into()),
+    })
+    .await?;
     let workspace = workspace_of(
-        core.execute(Command::SetTaskOptions {
+        core.execute(Command::SetCodexModel {
             task_id: task_id.clone(),
-            model: Some("acme/qwen-next".into()),
-            mode: Some("plan".into()),
+            options: shep_harness_core::CodexTurnOptions {
+                model: Some("second-model".into()),
+                effort: Some("high".into()),
+            },
+            label: "Second Model".into(),
         })
         .await?,
     );
-    assert_eq!(workspace.task.model.as_deref(), Some("acme/qwen-next"));
+    assert_eq!(workspace.task.model.as_deref(), Some("second-model"));
     assert_eq!(workspace.task.mode.as_deref(), Some("plan"));
     let tasks = core.store.load_tasks().await?;
     assert_eq!(tasks.len(), 1);
     assert!(!tasks.iter().any(|task| task.state == TaskState::Draft));
     drop(core);
 
-    let core = Core::load(
+    let mut core = Core::load(
         Box::new(TursoStore::open(&uri).await?),
         Box::new(UnavailableHarnessFactory),
     )
     .await?;
     let restored = core.task(&task_id)?;
     assert_eq!(restored.title, "Keep this title");
-    assert_eq!(restored.model.as_deref(), Some("acme/qwen-next"));
+    assert_eq!(restored.model.as_deref(), Some("second-model"));
     assert_eq!(restored.mode.as_deref(), Some("plan"));
+    assert_eq!(restored.model_effort.as_deref(), Some("high"));
+    let reopened = core.open_task_workspace(&task_id).await?;
+    assert!(matches!(&reopened.transcript.last().ok_or("missing model notice")?.kind,
+        shep_harness_core::EntryKind::Notice { text, is_error: false }
+        if text == "Model changed to Second Model · High effort"
+    ));
     Ok(())
 }
 

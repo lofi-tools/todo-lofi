@@ -671,17 +671,19 @@ current layout and give future changes a point of comparison.
   Show the picker in an empty chat or
   draft. For an existing session, show it when the adapter reports approval
   support. A legacy session can report its capabilities after reconnecting.
-- Show the selected model name on the model and effort trigger. Shepherd's
-  Codex default is GPT-6.1 Terra (`gpt-6.1-terra`). Before a session, display
-  the model resolved from Shepherd's launch configuration. Once a session
-  starts, use the model reported by that session. List the visible models
+- Show the selected model name on the model and effort trigger. Start Codex
+  with its configured default. Display the saved conversation choice, the
+  model reported by the session, or the default resolved from Codex's
+  configuration. List the visible models
   advertised by Codex and the reasoning efforts available for the chosen
   model. The composer menu aligns its right edge with the picker button. The
   model filter fills the menu’s inner width without an extra inset.
   Choosing a model also selects its advertised default effort. Adjust effort
   with the slider at the bottom of the card. It shows the model and current
   effort, with stops ordered from lowest to highest. A
-  choice in the composer applies to the next turn. Use **Codex default** if
+  choice in the composer is saved with that conversation and sent with the
+  next turn. Add a muted transcript line with the model name and effort when
+  the choice changes. Use **Codex default** if
   the model name is unavailable. OpenCode and Claude Code use their own
   model configuration and do not show this picker.
 - Typing `/` at a word boundary opens a command card directly above the

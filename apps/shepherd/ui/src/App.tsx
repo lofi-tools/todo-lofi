@@ -56,7 +56,7 @@ const autosavedSettingNames: Partial<Record<bridge.SettingKey, string>> = {
 
 type CoreEvent = bridge.Event
 type TerminalBell = Extract<CoreEvent, { type: 'terminalBell' }>['data']
-type TurnSelection = { codex?: bridge.CodexTurnOptions; mode?: string; modeReset?: string; model?: string }
+type TurnSelection = { codex?: bridge.CodexTurnOptions; codexModelLabel?: string; mode?: string; modeReset?: string; model?: string }
 type FallbackSkill = { id: string; name: string; agent: bridge.Agent }
 type PaletteKind = 'commands' | 'projects' | 'tasks'
 
@@ -879,6 +879,10 @@ export function App() {
     return preferences()?.app['agents.model_preferences']?.[agent]
   }
   const codexOptions = () => {
+    const task = workspace()?.task
+    if (task?.agent === 'codex' && (task.model || task.modelEffort)) {
+      return { model: task.model ?? undefined, effort: task.modelEffort ?? undefined }
+    }
     const selected = turnOptions()?.codex
     if (selected) return selected
     const defaults = conversationModelDefaults()
@@ -2669,6 +2673,7 @@ export function App() {
       : selectedSkills.length > 1 ? `Use skills ${selectedSkills.map((skill) => skill.id).join(', ')}. ` : ''
     const message = (skillPrefix + text).trimEnd()
     const codex = currentAgent() === 'codex' ? codexOptions() : undefined
+    const codexModelLabel = codex ? turnOptions()?.codexModelLabel : undefined
     const mode = pendingMode()
     const model = currentAgent() !== 'codex'
       ? turnOptions()?.model ?? (current?.task.model ? undefined : conversationModelDefaults()?.model ?? undefined)
@@ -2739,6 +2744,7 @@ export function App() {
           setStartingTerminalTask({ projectId, taskId: created.task.id })
           try {
             await bridge.setTaskOptions(created.task.id, model ?? null, mode ?? null)
+            if (codex && codexModelLabel) await bridge.setCodexModel(created.task.id, codex, codexModelLabel)
             const attachmentIds: string[] = []
             for (const file of files) attachmentIds.push(await bridge.savePromptFile(created.task.id, file))
             updated = await bridge.sendPrompt(created.task.id, message, attachmentIds, codex, mode, model)
@@ -2758,7 +2764,7 @@ export function App() {
         } else {
           try {
             updated = await bridge.startTask(projectId, message, codex, mode, model, newTaskAgent(),
-              (taskId) => setStartingTerminalTask({ projectId, taskId }))
+              (taskId) => setStartingTerminalTask({ projectId, taskId }), codexModelLabel)
           } catch (failure) {
             const error = failure as bridge.BridgeError
             if ((error?.code === 'project_setup' || isEnvironmentError(error)) && error.taskId) {
@@ -2819,6 +2825,22 @@ export function App() {
     void run(async () => {
       const updated = await bridge.setTaskOptions(taskId, model ?? null, mode || null)
       if (selectedTaskId() === taskId) setWorkspace(updated)
+    })
+  }
+
+  function chooseCodexModel({ model, effort }: bridge.AgentModelSelection) {
+    if (pending()) return
+    const catalogModel = codexCatalog()?.models.find((entry) => entry.model === model)
+    const options = { model: model ?? undefined, effort: effort ?? catalogModel?.defaultReasoningEffort ?? undefined }
+    const label = catalogModel?.displayName ?? model ?? 'Codex default'
+    const current = workspace()
+    if (!current) {
+      patchTurnOptions({ codex: options, codexModelLabel: label })
+      return
+    }
+    void run(async () => {
+      const updated = await bridge.setCodexModel(current.task.id, options, label)
+      if (selectedTaskId() === current.task.id) setWorkspace((latest) => latest === current ? updated : latest)
     })
   }
 
@@ -3657,12 +3679,7 @@ export function App() {
                   <ModelPicker label="Model / effort" emptyLabel="Codex default" triggerClass="composer__picker"
                     model={composerModel()} effort={composerEffort()} models={codexModelChoices(codexCatalog()?.models ?? [])}
                     disabled={pending() || cancellingTurn()} openRequest={modelPickerRequest()} above align="end" within=".chat"
-                    onChange={({ model, effort }) => patchTurnOptions({
-                      codex: {
-                        model: model ?? undefined,
-                        effort: effort ?? codexCatalog()?.models.find((entry) => entry.model === model)?.defaultReasoningEffort ?? undefined,
-                      },
-                    })} />
+                    onChange={chooseCodexModel} />
                 </Show>
                 <Show when={currentAgent() !== 'codex' ? composerModels() : undefined}>
                   {(models) => <ComposerAgentModelPicker models={models()}

@@ -401,6 +401,7 @@ export interface TaskDetail {
   worktreePath: string | null
   baseBranch: string | null
   model: string | null
+  modelEffort?: string | null
   mode: string | null
   branchError: string | null
   error: string | null
@@ -700,9 +701,9 @@ export function createDraft(projectId: string, title: string, agent: Agent = 'co
   return invoke<TaskWorkspace>('create_draft', { projectId, title, agent })
 }
 
-export function startTask(projectId: string, text: string, codex: CodexTurnOptions | undefined, mode: string | undefined, model: string | undefined, agent: Agent, onCreated?: (taskId: string) => void): Promise<TaskWorkspace> {
+export function startTask(projectId: string, text: string, codex: CodexTurnOptions | undefined, mode: string | undefined, model: string | undefined, agent: Agent, onCreated?: (taskId: string) => void, codexModelLabel?: string): Promise<TaskWorkspace> {
   const created = new Channel<string>(onCreated)
-  return invoke<TaskWorkspace>('start_task', { projectId, text, codex, mode, model, agent, created })
+  return invoke<TaskWorkspace>('start_task', { projectId, text, codex, codexModelLabel, mode, model, agent, created })
 }
 
 export function setDraftAgent(taskId: string, agent: Agent): Promise<TaskWorkspace> {
@@ -745,6 +746,10 @@ export interface CodexTurnOptions {
 
 export function sendPrompt(taskId: string, text: string, attachmentIds: string[] = [], codex?: CodexTurnOptions, mode?: string, model?: string): Promise<TaskWorkspace> {
   return invoke<TaskWorkspace>('send_prompt', { taskId, text, attachmentIds, codex, mode, model })
+}
+
+export function setCodexModel(taskId: string, options: CodexTurnOptions, label: string): Promise<TaskWorkspace> {
+  return invoke('set_codex_model', { taskId, options, label })
 }
 
 export function setTaskOptions(taskId: string, model: string | null, mode: string | null): Promise<TaskWorkspace> {

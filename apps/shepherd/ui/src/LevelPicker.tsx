@@ -6,6 +6,7 @@ export function LevelPicker(props: {
   value: string
   disabled?: boolean
   onChange: (value: string) => void
+  onCommit?: (value: string) => void
 }) {
   const index = () => Math.max(0, props.levels.findIndex((level) => level.id === props.value))
   const last = () => Math.max(0, props.levels.length - 1)
@@ -24,6 +25,9 @@ export function LevelPicker(props: {
       value={index()} disabled={props.disabled || last() === 0} onInput={(event) => {
         const level = props.levels[event.currentTarget.valueAsNumber]
         if (level) props.onChange(level.id)
+      }} onChange={(event) => {
+        const level = props.levels[event.currentTarget.valueAsNumber]
+        if (level) props.onCommit?.(level.id)
       }} />
   </span>
 }

@@ -449,6 +449,7 @@ pub fn run() -> Result<(), tauri::Error> {
             bridge::commands::delete_task,
             bridge::commands::send_prompt,
             bridge::commands::set_task_options,
+            bridge::commands::set_codex_model,
             bridge::commands::retry_task_branch,
             bridge::commands::set_session_mode,
             bridge::commands::resolve_approval,

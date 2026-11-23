@@ -52,6 +52,11 @@ pub enum Command {
         model: Option<String>,
         mode: Option<String>,
     },
+    SetCodexModel {
+        task_id: TaskId,
+        options: shep_harness_core::CodexTurnOptions,
+        label: String,
+    },
     RetryTaskBranch {
         task_id: TaskId,
     },

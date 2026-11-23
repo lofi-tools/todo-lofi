@@ -1,4 +1,4 @@
-import { Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { LevelPicker } from './LevelPicker'
 import { PickerCaret, PickerMenu, type PickerOption } from './PickerMenu'
 import type { AgentModelSelection, CodexModel } from './bridge'
@@ -50,8 +50,11 @@ export function ModelPicker(props: {
   const levels = () => [...new Set(selectedModel()?.efforts ?? [])]
     .sort((left, right) => effortRank(left) - effortRank(right))
     .map((effort) => ({ id: effort, label: effortLabel(effort) }))
+  const [effortPreview, setEffortPreview] = createSignal<{ model: string | null | undefined; effort: string }>()
   const currentLevel = () => {
-    const preferred = props.effort ?? selectedModel()?.defaultEffort
+    const preview = effortPreview()
+    const preferred = (preview?.model === props.model ? preview?.effort : undefined)
+      ?? props.effort ?? selectedModel()?.defaultEffort
     return levels().find((level) => level.id === preferred) ?? levels()[0]
   }
   function catalogOption(model: ModelChoice): PickerOption {
@@ -89,7 +92,11 @@ export function ModelPicker(props: {
           </Show>
         </span>
         <LevelPicker label="Reasoning effort" levels={levels()} value={level().id} disabled={props.disabled}
-          onChange={(effort) => props.onChange({ model: props.model, effort })} />
+          onChange={(effort) => setEffortPreview({ model: props.model, effort })}
+          onCommit={(effort) => {
+            setEffortPreview(undefined)
+            props.onChange({ model: props.model, effort })
+          }} />
       </span>
     }</Show> : undefined}
     onChange={(selection) => props.onChange({ model: JSON.parse(selection) as string | null, effort: null })}>

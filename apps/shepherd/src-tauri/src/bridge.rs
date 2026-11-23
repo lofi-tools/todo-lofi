@@ -2433,6 +2433,7 @@ impl ShellState {
         project_id: String,
         text: String,
         codex: CodexTurnOptions,
+        codex_model_label: Option<String>,
         mode: Option<String>,
         model: Option<String>,
         agent: Agent,
@@ -2457,6 +2458,7 @@ impl ShellState {
             input: PromptInput {
                 text,
                 codex,
+                codex_model_label,
                 mode,
                 model,
                 ..PromptInput::default()
@@ -5167,6 +5169,7 @@ pub mod commands {
         project_id: String,
         text: String,
         codex: Option<CodexTurnOptions>,
+        codex_model_label: Option<String>,
         mode: Option<String>,
         model: Option<String>,
         agent: Option<Agent>,
@@ -5178,6 +5181,7 @@ pub mod commands {
                 project_id,
                 text,
                 codex.unwrap_or_default(),
+                codex_model_label,
                 mode,
                 model,
                 agent.unwrap_or_default(),
@@ -5194,6 +5198,20 @@ pub mod commands {
         mode: Option<String>,
     ) -> Result<TaskWorkspace, BridgeError> {
         state.inner().set_task_options(task_id, model, mode).await
+    }
+
+    #[tauri::command]
+    pub async fn set_codex_model(
+        state: State<'_, ShellState>,
+        task_id: String,
+        options: CodexTurnOptions,
+        label: String,
+    ) -> Result<TaskWorkspace, BridgeError> {
+        state.inner().workspace(Command::SetCodexModel {
+            task_id: TaskId::new(task_id),
+            options,
+            label,
+        }).await
     }
 
     #[tauri::command]

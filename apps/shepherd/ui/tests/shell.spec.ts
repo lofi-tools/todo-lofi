@@ -581,9 +581,14 @@ test.beforeEach(async ({ context }) => {
       return { id, sequence, kind }
     }
 
+    function savedCodexModel(taskId: string) {
+      return JSON.parse(localStorage.getItem(`fixture.codex-model.${taskId}`) ?? '{}')
+    }
+
     function detail(task) {
       return {
         ...task,
+        ...savedCodexModel(task.id).options,
         proposedBranch: task.branch ?? 'shepherd/new-task',
         proposedWorktreePath: task.worktreePath ?? '/tmp/demo/.git/shepherd/worktrees/new-task',
         baseBranch: task.state === 'draft' ? null : 'main',
@@ -611,7 +616,7 @@ test.beforeEach(async ({ context }) => {
           ...Array.from({ length: 40 }, (_, sequence) => entry(`previous-${sequence}`, sequence,
             { type: 'agentText', data: { text: `Earlier message ${sequence}` } })),
           entry('entry-1', 40, { type: 'agentText', data: { text: 'The archive is ready.' } }),
-        ] : transcripts[taskId] ?? [],
+        ] : [...(transcripts[taskId] ?? []), ...(savedCodexModel(taskId).notices ?? [])],
         agentTerminals: agentTerminals.get(taskId) ?? [],
         adapterTier: task.state === 'draft' ? null : task.tier,
         capabilities,
@@ -1357,6 +1362,19 @@ test.beforeEach(async ({ context }) => {
               transcripts[id] = [user, entry(`entry-${id}-2`, 2, { type: 'agentText', data: { text: 'working on it' } })]
             }
             return workspace(id)
+          }
+          case 'set_codex_model': {
+            const { taskId, options, label } = args
+            const { notices = [] } = savedCodexModel(taskId)
+            const effort = options.effort ? ` · ${options.effort[0].toUpperCase()}${options.effort.slice(1)} effort` : ''
+            const sequence = (transcripts[taskId]?.at(-1)?.sequence ?? 0) + notices.length + 1
+            notices.push(entry(`model-notice-${sequence}`, sequence, {
+              type: 'notice', data: { text: `Model changed to ${label}${effort}`, isError: false },
+            }))
+            localStorage.setItem(`fixture.codex-model.${taskId}`, JSON.stringify({
+              options: { model: options.model ?? null, modelEffort: options.effort ?? null }, notices,
+            }))
+            return workspace(taskId)
           }
           case 'set_task_options': {
             const task = tasks.find((candidate) => candidate.id === args.taskId)
@@ -6101,6 +6119,28 @@ test('passes the model and its advertised effort from the empty composer to the 
   await expect(page.locator('.transcript')).toContainText('Use the selected model')
   expect(await page.evaluate(() => window.__codexTurns)).toEqual([{ taskId: 'task-2', model: 'fixture-model', effort: 'high' }])
   await expect(selected).toBeVisible()
+})
+
+test('keeps a Codex conversation model and effort after reload', async ({ page }) => {
+  await page.goto('/')
+  const composer = page.locator('.composer')
+  const transcript = page.getByRole('region', { name: 'Transcript' })
+  const picker = composer.getByRole('button', { name: /^Model \/ effort:/ })
+  const menu = composer.getByRole('menu', { name: 'Model / effort' })
+  await picker.click()
+  await menu.getByRole('menuitemradio', { name: /fixture-model/ }).click()
+  await expect(transcript.getByText('Model changed to Fixture model · Medium effort')).toBeVisible()
+  const slider = menu.getByRole('slider', { name: 'Reasoning effort' })
+  await slider.press('ArrowRight')
+  await expect(transcript.getByText('Model changed to Fixture model · High effort')).toBeVisible()
+
+  await page.reload()
+  await expect(picker).toHaveAccessibleName('Model / effort: fixture-model')
+  await expect(transcript.getByText('Model changed to Fixture model · High effort')).toBeVisible()
+  await composer.getByLabel('Prompt', { exact: true }).fill('Continue with the saved model')
+  await composer.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => window.__codexTurns.at(-1)))
+    .toMatchObject({ taskId: 'task-1', model: 'fixture-model', effort: 'high' })
 })
 
 test('keeps a model across chat switches and sends it with the next prompt', async ({ page }) => {

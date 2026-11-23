@@ -476,6 +476,8 @@ pub struct PromptInput {
     pub text: String,
     pub attachments: Vec<PromptAttachment>,
     pub codex: CodexTurnOptions,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codex_model_label: Option<String>,
     pub mode: Option<String>,
     pub model: Option<String>,
 }
@@ -1095,6 +1097,14 @@ impl Transcript {
         )
     }
 
+    pub fn next_notice(&self, text: &str) -> Entry {
+        self.next_entry(
+            EntryKind::Notice { text: text.to_owned(), is_error: false },
+            None,
+            Vec::new(),
+        )
+    }
+
     pub fn push_notice(&mut self, text: impl Into<String>, is_error: bool) -> TranscriptChange {
         self.append(EntryKind::Notice {
             text: text.into(),
@@ -1595,19 +1605,24 @@ impl Transcript {
         source_id: Option<String>,
         attachments: Vec<AttachmentMetadata>,
     ) -> TranscriptChange {
-        let sequence = self.next_sequence;
+        let entry = self.next_entry(kind, source_id, attachments);
         self.next_sequence += 1;
         let index = self.entries.len();
-        self.entries.push(Entry {
+        self.entries.push(entry);
+        TranscriptChange {
+            appended: true,
+            changed: Some(index),
+        }
+    }
+
+    fn next_entry(&self, kind: EntryKind, source_id: Option<String>, attachments: Vec<AttachmentMetadata>) -> Entry {
+        let sequence = self.next_sequence;
+        Entry {
             id: format!("entry-{sequence}"),
             sequence,
             kind,
             attachments,
             source_id,
-        });
-        TranscriptChange {
-            appended: true,
-            changed: Some(index),
         }
     }
 }

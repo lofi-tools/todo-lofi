@@ -1436,6 +1436,10 @@ impl Core {
                 model,
                 mode,
             } => self.set_task_options(&task_id, model, mode).await,
+            Command::SetCodexModel { task_id, options, label } => {
+                self.save_codex_model(&task_id, options, Some(&label)).await?;
+                Ok(CommandResult::TaskWorkspace(self.publish_task(&task_id)?))
+            }
             Command::RetryTaskBranch { task_id } => self.retry_task_branch(&task_id).await,
             Command::SetSessionMode { task_id, mode } => {
                 self.set_session_mode(&task_id, &mode).await
@@ -1824,7 +1828,7 @@ impl Core {
                 .map(|session| session.agent_terminals().to_vec())
                 .unwrap_or_default(),
             diagnostics: session.map(HarnessSession::diagnostics),
-            adapter_tier: record.map(|_| task.tier),
+            adapter_tier: record.filter(|record| record.adapter != "shepherd").map(|_| task.tier),
             capabilities: session
                 .filter(|session| session.session_id().is_some())
                 .map(|session| session.capabilities().clone())
@@ -2035,6 +2039,10 @@ impl Core {
         let started = async {
             self.set_task_options(&task_id, input.model.clone(), input.mode.clone())
                 .await?;
+            if agent == Agent::Codex && input.codex != Default::default() {
+                self.save_codex_model(&task_id, input.codex.clone(), input.codex_model_label.as_deref())
+                    .await?;
+            }
             self.send_prompt(&task_id, input).await
         }
         .await;
@@ -2103,6 +2111,10 @@ impl Core {
                 id: task_id.as_str().to_string(),
             });
         }
+        if task.agent != agent {
+            task.model = None;
+            task.model_effort = None;
+        }
         task.agent = agent;
         task.tier = agent.default_tier();
         self.store.save_task(&task).await?;
@@ -2139,6 +2151,7 @@ impl Core {
         task.agent = agent;
         task.tier = agent.default_tier();
         task.model = None;
+        task.model_effort = None;
         task.mode = None;
         self.store.save_task(&task).await?;
         self.tasks.insert(task_id.clone(), task);
@@ -2736,11 +2749,22 @@ impl Core {
             return Err(CoreError::CodexOptionsForOtherAgent);
         }
         let task_options = self.task(task_id)?;
+        if task_options.agent == Agent::Codex && input.codex == Default::default() {
+            input.codex.model = task_options.model.clone();
+            input.codex.effort = task_options.model_effort.clone();
+        }
         if input.mode.is_none() {
             input.mode = task_options.mode.clone();
         }
-        if input.model.is_none() {
+        if input.model.is_none() && task_options.agent != Agent::Codex {
             input.model = task_options.model.clone();
+        }
+
+        if task_options.agent == Agent::Codex && task_options.state == TaskState::Draft
+            && task_options.model.is_none() && task_options.model_effort.is_none()
+            && input.codex != Default::default()
+        {
+            self.save_codex_model(task_id, input.codex.clone(), None).await?;
         }
 
         let state = self.task(task_id)?.state;
@@ -2898,6 +2922,7 @@ impl Core {
                 });
             }
         }
+        self.restore_task_transcript(task_id).await?;
         self.set_task_state(task_id, TaskState::Working)?;
         if let Some(task) = self.tasks.get_mut(task_id) {
             task.error = None;
@@ -3017,6 +3042,65 @@ impl Core {
         task.updated_at = projects::now_millis();
         self.save_task(task_id).await?;
         Ok(CommandResult::TaskWorkspace(self.publish_task(task_id)?))
+    }
+
+    async fn save_codex_model(
+        &mut self,
+        task_id: &TaskId,
+        options: shep_harness_core::CodexTurnOptions,
+        label: Option<&str>,
+    ) -> Result<(), CoreError> {
+        let mut task = self.task(task_id)?.clone();
+        if task.agent != Agent::Codex {
+            return Err(CoreError::CodexOptionsForOtherAgent);
+        }
+        if task.model == options.model && task.model_effort == options.effort {
+            return Ok(());
+        }
+        task.model = options.model;
+        task.model_effort = options.effort;
+        if let Some(label) = label {
+            self.restore_task_transcript(task_id).await?;
+            let record = if let Some(record) = self.session_records.get(task_id) {
+                record.clone()
+            } else {
+                // A draft can have transcript entries before an adapter session exists.
+                let mut record = SessionRecord::started(task_id.clone(), "shepherd", None);
+                record.end(None, None);
+                self.store.save_session(&record).await?;
+                self.session_records.insert(task_id.clone(), record.clone());
+                record
+            };
+            let name = match label.trim() {
+                "" => task.model.as_deref().unwrap_or("Codex default"),
+                name => name,
+            };
+            let text = if let Some(effort) = &task.model_effort {
+                let mut characters = effort.chars();
+                let effort_label = characters.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(characters).collect()
+                });
+                format!("Model changed to {name} · {effort_label} effort")
+            } else {
+                format!("Model changed to {name}")
+            };
+            let transcript = self.sessions.get(task_id).map(HarnessSession::transcript)
+                .or_else(|| self.detached_transcripts.get(task_id));
+            let entry = match transcript {
+                Some(transcript) => transcript.next_notice(&text),
+                None => Transcript::default().next_notice(&text),
+            };
+            self.store.save_task_with_transcript(&task, &record, &[&entry]).await?;
+            if let Some(session) = self.sessions.get_mut(task_id) {
+                session.note(text, false);
+            } else {
+                self.detached_transcripts.entry(task_id.clone()).or_default().push_notice(text, false);
+            }
+        } else {
+            self.store.save_task(&task).await?;
+        }
+        self.tasks.insert(task_id.clone(), task);
+        Ok(())
     }
 
     async fn retry_task_branch(&mut self, task_id: &TaskId) -> Result<CommandResult, CoreError> {

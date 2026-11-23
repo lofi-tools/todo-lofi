@@ -18,7 +18,6 @@ use agent_harness::{AgentHarness, FailureKind, HarnessError, SpawnSpec};
 use shep_core::harness::HarnessFactory;
 use shep_core::{Agent, CoreError};
 
-const DEFAULT_CODEX_MODEL: &str = "gpt-6.1-terra";
 
 pub struct DesktopHarnessFactory {
     pub codex: Box<dyn HarnessFactory>,
@@ -249,7 +248,6 @@ pub(crate) fn codex_spawn_spec(program: &Path, cwd: PathBuf) -> SpawnSpec {
 fn codex_command_spec(program: &Path, cwd: PathBuf) -> SpawnSpec {
     SpawnSpec {
         program: program.to_string_lossy().into_owned(),
-        args: vec!["-c".into(), format!("model=\"{DEFAULT_CODEX_MODEL}\"")],
         cwd,
         ..SpawnSpec::default()
     }
@@ -353,17 +351,18 @@ mod tests {
         )
         .await?;
         assert_eq!(probe.tier, CodexTier::Exec);
+        assert_eq!(codex_spawn_spec(&program, PathBuf::new()).args, ["app-server"]);
         let factory = CodexHarnessFactory::new(&CodexInstall {
             program,
             kind: CodexInstallKind::ProfilePath,
             probe,
         });
         let (mut harness, spec) = factory.launch(Agent::Codex, directory.path().to_path_buf())?;
-        assert_eq!(spec.args, ["-c", "model=\"gpt-6.1-terra\""]);
+        assert!(spec.args.is_empty());
         let capabilities = harness.start(spec).await?;
         assert!(!capabilities.resume && !capabilities.approvals && capabilities.cancel);
         let diagnostics = harness.diagnostics();
-        assert!(diagnostics.command.contains("exec --json -c"));
+        assert!(diagnostics.command.contains("exec --json"));
         assert!(diagnostics.protocol.contains("codex-cli 0.9.0"));
         assert!(diagnostics.fallback_reason.is_some());
         harness.open_session(None).await?;
