@@ -677,7 +677,8 @@ current layout and give future changes a point of comparison.
   configuration. List the visible models
   advertised by Codex and the reasoning efforts available for the chosen
   model. The composer menu aligns its right edge with the picker button. The
-  model filter fills the menu’s inner width without an extra inset.
+  model filter fills the menu’s inner width without an extra inset. Focus on
+  the picker button or filter accents the composer card border.
   Choosing a model also selects its advertised default effort. Adjust effort
   with the slider at the bottom of the card. It shows the model and current
   effort, with stops ordered from lowest to highest. A
