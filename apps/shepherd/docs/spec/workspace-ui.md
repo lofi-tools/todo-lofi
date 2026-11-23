@@ -686,6 +686,9 @@ current layout and give future changes a point of comparison.
   the choice changes. Use **Codex default** if
   the model name is unavailable. OpenCode and Claude Code use their own
   model configuration and do not show this picker.
+- Save valid edits to each agent's default model, reasoning effort, and
+  fallback order automatically. Confirm the save with a toast naming the
+  agent. Keep incomplete fallback entries as drafts until they have a model.
 - Typing `/` at a word boundary opens a command card directly above the
   composer. Keep focus in the prompt and fuzzy-filter commands as the user types.
   The card grows with its results up to a scrollable maximum. Group the

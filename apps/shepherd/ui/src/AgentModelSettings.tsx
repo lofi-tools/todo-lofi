@@ -1,10 +1,10 @@
-import { Index, Show, createEffect, createResource, createSignal, on } from 'solid-js'
+import { Index, Show, createEffect, createResource, createSignal, on, untrack } from 'solid-js'
 
 import {
   AGENT_LABELS, antigravityProjectOptions, codexProjectModels, opencodeProjectModels,
   type AgentModelFallback, type AgentModelPreferences, type AgentModelSelection, type ModelAgent,
 } from './bridge'
-import { createSettingsDraft, SettingsSave } from './SettingsDraft'
+import { createSettingsDraft } from './SettingsDraft'
 import { SettingsSelect } from './SettingsSelect'
 import { ModelPicker, codexModelChoices, type ModelChoice } from './ModelPicker'
 
@@ -76,6 +76,7 @@ export function AgentModelSettings(props: {
     editable: () => props.editable,
     discard: reset,
     save,
+    autosaves: true,
   })
   const disabled = () => draft.saving() || !props.editable
   const agentOptions = modelAgents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent] }))
@@ -95,26 +96,40 @@ export function AgentModelSettings(props: {
     })
   }
 
-  async function save() {
-    const entries = fallbacks().map((entry) => ({
+  const configuredPreferences = () => ({
+    model: defaults().model?.trim() || null,
+    effort: defaults().effort?.trim() || null,
+    fallbacks: fallbacks().map((entry) => ({
       agent: entry.agent, model: entry.model.trim(), effort: entry.effort?.trim() || null,
-    }))
-    if (entries.some((entry) => !entry.model)) {
-      throw new Error('Enter a model ID for every fallback.')
-    }
-    const defaultModel = defaults().model?.trim() || null
-    const piModels = entries.filter((entry) => entry.agent === 'pi').map((entry) => entry.model)
-    if (props.agent === 'pi' && defaultModel) piModels.push(defaultModel)
-    if (piModels.some((model) => !/^[^/]+\/.+/.test(model))) {
-      throw new Error('Enter Pi models as provider/model-id.')
-    }
-    await props.onSave({
-      model: defaultModel,
-      effort: defaults().effort?.trim() || null,
-      fallbacks: entries,
-    })
+    })),
+  })
+
+  function invalid(value: ReturnType<typeof configuredPreferences>): string | undefined {
+    if (value.fallbacks.some((entry) => !entry.model)) return 'Choose a model to save each fallback.'
+    const piModels = value.fallbacks.filter((entry) => entry.agent === 'pi').map((entry) => entry.model)
+    if (props.agent === 'pi' && value.model) piModels.push(value.model)
+    if (piModels.some((model) => !/^[^/]+\/.+/.test(model))) return 'Enter Pi models as provider/model-id.'
+  }
+
+  async function save() {
+    const value = configuredPreferences()
+    const error = invalid(value)
+    if (error) throw new Error(error)
+    await props.onSave(value)
     reset()
   }
+
+  let attempted: string | undefined
+  createEffect(() => {
+    const snapshot = serialized()
+    if (snapshot === saved()) {
+      attempted = undefined
+      return
+    }
+    if (attempted === snapshot || !props.editable || draft.saving() || invalid(configuredPreferences())) return
+    attempted = snapshot
+    void untrack(draft.save)
+  })
 
   return <section class="settings__agent-models" aria-label="Model settings" data-settings-draft onKeyDown={draft.onKeyDown}>
     <ModelFields projectId={props.projectId} agent={props.agent} value={defaults()} modelLabel="Default model"
@@ -142,6 +157,12 @@ export function AgentModelSettings(props: {
     <div class="settings__fallback-actions">
       <button type="button" class="project-action" disabled={disabled()} onClick={() => setFallbacks((entries) => [...entries, { agent: props.agent, model: '' }])}>Add fallback</button>
     </div>
-    <SettingsSave draft={draft} label="Save model settings" />
+    <Show when={draft.saving()}><span class="empty" role="status">Saving…</span></Show>
+    <Show when={invalid(configuredPreferences())}>{(message) => <p class="empty">{message()}</p>}</Show>
+    <Show when={draft.error()}>{(message) => <>
+      <p role="alert">{message()}</p>
+      <button class="project-action" type="button" disabled={disabled() || !!invalid(configuredPreferences())}
+        onClick={() => void draft.save()}>Retry saving model settings</button>
+    </>}</Show>
   </section>
 }

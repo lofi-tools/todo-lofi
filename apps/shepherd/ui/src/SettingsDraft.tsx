@@ -3,6 +3,7 @@ import { Show, createContext, createSignal, onCleanup, useContext, type Accessor
 export interface SettingsDraft {
   dirty: Accessor<boolean>
   saving: Accessor<boolean>
+  autosaves?: boolean
   save: () => Promise<boolean>
   discard: () => void
 }
@@ -16,6 +17,7 @@ export function createSettingsDraft(options: {
   dirty: Accessor<boolean>
   editable: Accessor<boolean>
   save: () => Promise<void>
+  autosaves?: boolean
   discard: () => void
 }) {
   const context = useContext(SettingsDraftContext)
@@ -40,6 +42,7 @@ export function createSettingsDraft(options: {
   const draft = {
     dirty: options.dirty,
     saving,
+    autosaves: options.autosaves,
     save() {
       if (pending) return pending
       if (!options.dirty()) return Promise.resolve(true)

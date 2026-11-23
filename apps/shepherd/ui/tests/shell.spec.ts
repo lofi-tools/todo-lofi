@@ -5687,7 +5687,7 @@ test('navigates backward and forward through settings and the workspace', async 
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(0)
 })
 
-test('saves agent model defaults and an ordered cross-agent fallback chain', async ({ page }) => {
+test('autosaves agent model defaults and an ordered cross-agent fallback chain', async ({ page }) => {
   await page.goto('/?two-projects&agents-priority-3&agent-models')
   await page.getByRole('button', { name: 'notes', exact: true }).click()
 
@@ -5713,12 +5713,15 @@ test('saves agent model defaults and an ordered cross-agent fallback chain', asy
   const fixtureModel = modelMenu.getByRole('menuitemradio', { name: /fixture-model/ })
   await expect(fixtureModel).toBeVisible()
   await fixtureModel.click()
+  await expect(page.getByText('Saved Codex model settings', { exact: true })).toBeVisible()
   const effortSlider = modelMenu.getByRole('slider', { name: 'Reasoning effort' })
   await expect(effortSlider).toHaveAttribute('aria-valuetext', 'Medium')
   await modelMenu.getByRole('searchbox').press('Tab')
   await expect(effortSlider).toBeFocused()
   await effortSlider.press('ArrowRight')
   await expect(effortSlider).toHaveAttribute('aria-valuetext', 'High')
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('fixture.settings') ?? '{}')
+    .app?.['agents.model_preferences']?.codex?.effort)).toBe('high')
   await effortSlider.press('Escape')
   await settings.getByRole('button', { name: 'Add fallback' }).click()
   await chooseCustomModel('Fallback 1 model', 'manual-codex-model')
@@ -5726,7 +5729,6 @@ test('saves agent model defaults and an ordered cross-agent fallback chain', asy
   await settings.getByRole('combobox', { name: 'Fallback 2 agent' }).selectOption('opencode')
   await chooseCustomModel('Fallback 2 model', 'manual-opencode-model')
   await settings.getByRole('button', { name: 'Move fallback 2 up' }).click()
-  await settings.getByRole('button', { name: 'Save model settings' }).click()
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('fixture.settings') ?? '{}')
     .app?.['agents.model_preferences']?.codex)).toEqual({
       model: 'fixture-model', effort: 'high', fallbacks: [

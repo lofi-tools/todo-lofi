@@ -35,7 +35,7 @@ interface SettingsPaneProps {
   preferences?: SettingsSnapshot
   preferencesEditable: boolean
   preferenceBusy: boolean
-  onEditPreference: (key: SettingKey, value: SettingsEdit['value'], projectId?: string | null) => Promise<void>
+  onEditPreference: (key: SettingKey, value: SettingsEdit['value'], projectId?: string | null, savedLabel?: string) => Promise<void>
   onReloadPreferences: () => void
   settingsConflicts: Omit<SettingsEdit, 'previous'>[]
   onRetryPreference: (edit: Omit<SettingsEdit, 'previous'>) => void
@@ -1152,7 +1152,7 @@ export function SettingsPane(props: SettingsPaneProps) {
               editable={props.preferencesEditable && !props.preferenceBusy}
               onSave={(value) => props.onEditPreference('agents.model_preferences', {
                 ...props.preferences?.app['agents.model_preferences'], [modelAgent]: value,
-              })} />
+              }, null, `${AGENT_LABELS[modelAgent]} model settings`)} />
           }</Show>
           <Show when={agent() === 'freebuff'}><p class="empty">Freebuff manages its model in its own terminal.</p></Show>
           <HarnessSettings agent={agent()} discovery={props.discovery} />

@@ -52,6 +52,7 @@ const autosavedSettingNames: Partial<Record<bridge.SettingKey, string>> = {
   'files.show_dotfiles': 'Show dotfiles',
   'preview.url': 'Preview URL',
   'agents.priority': 'Agent priority',
+  'agents.model_preferences': 'Agent model settings',
 }
 
 type CoreEvent = bridge.Event
@@ -493,8 +494,18 @@ export function App() {
   let keepEditingButton: HTMLButtonElement | undefined
   onCleanup(() => clearTimeout(settingsToastTimer))
 
+  let waitingForSettingsAutosave = false
   function afterSettingsDrafts(action: () => void) {
-    if (settingsDeparture()) return
+    if (settingsDeparture() || waitingForSettingsAutosave) return
+    const autosaving = [...settingsDrafts].filter((draft) => draft.autosaves && draft.saving())
+    if (autosaving.length) {
+      waitingForSettingsAutosave = true
+      void Promise.all(autosaving.map((draft) => draft.save())).then(() => {
+        waitingForSettingsAutosave = false
+        afterSettingsDrafts(action)
+      })
+      return
+    }
     const drafts = [...settingsDrafts].filter((draft) => draft.dirty() || draft.saving())
     if (drafts.length) {
       setSettingsDepartureError(false)
@@ -1285,7 +1296,7 @@ export function App() {
     }
   }
 
-  async function editPreference(key: bridge.SettingKey, value: bridge.SettingsEdit['value'], projectId: string | null = null) {
+  async function editPreference(key: bridge.SettingKey, value: bridge.SettingsEdit['value'], projectId: string | null = null, savedLabel?: string) {
     if (!preferencesEditable()) throw new Error('Settings are unavailable for editing.')
     const showSaved = settingsOpen()
     setSavingPreference(true)
@@ -1301,7 +1312,7 @@ export function App() {
           catch (failure) { reportError('reload_projects', failure) }
         }
         discardSettingsConflict(edit)
-        const name = autosavedSettingNames[key]
+        const name = savedLabel ?? autosavedSettingNames[key]
         if (name && showSaved) settingSaved(name, projectId)
       } catch (failure) {
         if (autosavedSettingNames[key] && (failure as bridge.BridgeError | null)?.code === 'settings_conflict') {
