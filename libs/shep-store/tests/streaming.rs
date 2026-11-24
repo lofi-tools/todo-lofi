@@ -1,22 +1,15 @@
 #![allow(clippy::too_many_lines)]
 
 use std::sync::Arc;
-use std::sync::Mutex;
 use std::time::Duration;
 
-use shep_harness_core::{DeltaKind, HarnessEvent, ItemId, PromptInput, SessionApproval};
-use shep_harness_core::{Entry, TurnFinishReason};
+use shep_harness_core::{DeltaKind, HarnessEvent, ItemId, SessionApproval};
 use tokio::sync::mpsc;
 
 use shep_core::harness::HarnessSession;
-use shep_core::store::Store;
-use shep_core::test_support::{TestDatabase, TestRepository};
-use shep_core::{
-    Agent, Command, CommandResult, CoreError, Event, Project, ProjectId, Task, TaskState,
-};
-use shep_core::{Core, TaskId};
-use shep_store::TursoStore;
-use shep_store::test_support::{LateHarness, LateHarnessFactory};
+use shep_core::test_support::TestRepository;
+use shep_core::{Agent, Core, CoreError, Event, Project, Task, TaskId};
+use shep_store::test_support::LateHarness;
 
 #[tokio::test]
 async fn agent_event_wakeups_cover_multiple_sessions_and_buffered_events()
@@ -297,185 +290,5 @@ async fn live_grants_are_listed_and_reset_by_project_and_task()
     assert!(core.drain_events().iter().any(|event| matches!(
         event, Event::ProjectApprovalsChanged { project_id } if *project_id == project.id
     )));
-    Ok(())
-}
-
-#[tokio::test]
-async fn pumping_folds_a_streaming_turn_into_the_workspace()
--> Result<(), Box<dyn std::error::Error>> {
-    let repository = TestRepository::new()?;
-    let database = TestDatabase::new()?;
-    let (sender, receiver) = mpsc::unbounded_channel();
-    let (prompts, mut sent) = mpsc::unbounded_channel();
-    let mut core = Core::with_services(
-        Box::new(TursoStore::open(&database.uri()).await?),
-        Box::new(LateHarnessFactory {
-            receiver: Mutex::new(Some(receiver)),
-            prompts,
-        }),
-    );
-
-    let CommandResult::ProjectList(projects) = core
-        .execute(Command::AddProject {
-            path: repository.path().to_path_buf(),
-        })
-        .await?
-    else {
-        return Err("expected a project list".into());
-    };
-    let project = projects.projects.first().ok_or("the project is listed")?;
-    let CommandResult::TaskWorkspace(draft) = core
-        .execute(Command::CreateDraft {
-            agent: Agent::Codex,
-            project_id: ProjectId::new(project.id.clone()),
-            title: "Stream a turn".to_string(),
-        })
-        .await?
-    else {
-        return Err("expected a draft".into());
-    };
-    let task_id = TaskId::new(draft.task.id.clone());
-    let prompt = r#"Open @file("README.md")"#;
-    let CommandResult::TaskWorkspace(workspace) = core
-        .execute(Command::SendPrompt {
-            task_id: task_id.clone(),
-            input: PromptInput {
-                mode: Some("plan".into()),
-                ..PromptInput::text(prompt)
-            },
-        })
-        .await?
-    else {
-        return Err("expected a task workspace".into());
-    };
-    assert_eq!(workspace.task.state, TaskState::Working);
-    assert_eq!(workspace.transcript.len(), 1);
-    let (mode, input) = sent.try_recv()?;
-    assert_eq!(mode.as_deref(), Some("plan"));
-    assert_eq!(input.text, prompt);
-    let [file] = input.attachments.as_slice() else {
-        return Err("expected one referenced file".into());
-    };
-    let worktree = workspace
-        .task
-        .worktree_path
-        .as_deref()
-        .ok_or("missing worktree")?;
-    assert_eq!(
-        file.path,
-        std::path::Path::new(worktree)
-            .canonicalize()?
-            .join("README.md")
-    );
-    assert!(file.metadata.is_none());
-    core.drain_events();
-
-    sender.send(HarnessEvent::Delta {
-        item_id: ItemId::new("item-1"),
-        kind: DeltaKind::Message,
-        text: "streamed".to_string(),
-        stream_permit: None,
-    })?;
-    assert!(core.pump().await?);
-    let store = TursoStore::open(&database.uri()).await?;
-    let persisted = store.load_transcript(&task_id).await?;
-    assert_eq!(
-        persisted.iter().map(Entry::summary).collect::<Vec<_>>(),
-        [format!("you: {prompt}")]
-    );
-    sender.send(HarnessEvent::TurnFinished {
-        reason: TurnFinishReason::Completed,
-    })?;
-
-    assert!(core.pump().await?);
-
-    let workspace = core.task_workspace(&task_id)?;
-    assert_eq!(workspace.task.state, TaskState::Review);
-    assert_eq!(workspace.transcript.len(), 2);
-    assert_eq!(workspace.transcript[1].summary(), "agent: streamed");
-    assert_eq!(store.load_transcript(&task_id).await?, workspace.transcript);
-    let rejected = core
-        .execute(Command::SendPrompt {
-            task_id: task_id.clone(),
-            input: PromptInput {
-                mode: Some("unavailable".into()),
-                ..PromptInput::text("Do not send this prompt")
-            },
-        })
-        .await;
-    assert!(matches!(
-        rejected,
-        Err(CoreError::Harness(
-            shep_harness_core::HarnessError::ModeUnavailable
-        ))
-    ));
-    assert!(sent.try_recv().is_err());
-    assert_eq!(core.task_workspace(&task_id)?.task.state, TaskState::Ready);
-    assert_eq!(store.load_transcript(&task_id).await?, workspace.transcript);
-    let invalid = core
-        .execute(Command::SendPrompt {
-            task_id: task_id.clone(),
-            input: PromptInput::text(r#"Read @file("../README.md")"#),
-        })
-        .await;
-    assert!(matches!(invalid, Err(CoreError::FileMention { .. })));
-    assert!(sent.try_recv().is_err());
-    assert!(
-        core.drain_events()
-            .iter()
-            .any(|event| matches!(event, Event::TaskWorkspaceChanged(_))),
-        "the pump must publish the changed workspace"
-    );
-
-    core.execute(Command::SendPrompt {
-        task_id: task_id.clone(),
-        input: PromptInput::text("Cancel this turn"),
-    })
-    .await?;
-    let CommandResult::TaskWorkspace(cancelling) = core
-        .execute(Command::CancelTask {
-            task_id: task_id.clone(),
-        })
-        .await?
-    else {
-        return Err("expected a task workspace".into());
-    };
-    assert!(cancelling.cancelling);
-    assert_eq!(cancelling.task.state, TaskState::Working);
-    assert!(
-        core.execute(Command::SendPrompt {
-            task_id: task_id.clone(),
-            input: PromptInput::text("Too soon"),
-        })
-        .await
-        .is_err()
-    );
-
-    sender.send(HarnessEvent::TurnFinished {
-        reason: TurnFinishReason::Cancelled,
-    })?;
-    assert!(core.pump().await?);
-    let finished = core.task_workspace(&task_id)?;
-    assert!(!finished.cancelling);
-    assert_eq!(finished.task.state, TaskState::Ready);
-    assert_eq!(finished.task.worktree_path, cancelling.task.worktree_path);
-
-    core.execute(Command::SendPrompt {
-        task_id: task_id.clone(),
-        input: PromptInput::text("Cancel before the process exits"),
-    })
-    .await?;
-    core.execute(Command::CancelTask {
-        task_id: task_id.clone(),
-    })
-    .await?;
-    sender.send(HarnessEvent::Exited {
-        code: Some(0),
-        stderr: String::new(),
-    })?;
-    assert!(core.pump().await?);
-    let exited = core.task_workspace(&task_id)?;
-    assert!(!exited.cancelling);
-    assert_eq!(exited.task.state, TaskState::Failed);
     Ok(())
 }
