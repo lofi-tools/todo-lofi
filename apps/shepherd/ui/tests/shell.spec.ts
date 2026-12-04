@@ -1960,6 +1960,7 @@ test('searches app commands, explains unavailable actions, and switches workspac
   await filter.press('Escape')
   await expect(paletteButton).toBeFocused()
 
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click()
   await page.keyboard.press('Control+Shift+K')
   await filter.fill('swtch proj')
   await expect(palette.getByRole('option', { name: /Switch project/ })).toHaveCount(1)
@@ -1973,6 +1974,7 @@ test('searches app commands, explains unavailable actions, and switches workspac
   await page.keyboard.press('Control+Shift+T')
   await expect(chat.getByLabel('Prompt')).toBeFocused()
   await expect(chat.locator('.chat__title')).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await page.keyboard.press('Control+Shift+O')
   const taskPicker = page.getByRole('dialog', { name: 'Switch task' })
   await taskPicker.getByRole('combobox').fill('current answer')
@@ -6868,9 +6870,11 @@ test('accents only the outer border of the terminal receiving input', async ({ p
   await expect(shared).toHaveCSS('border-color', idleBorder)
 })
 
-test('keeps the shared terminal attached while switching task terminals', async ({ page }) => {
+test('shows the selected conversation when switching from Terminals or Preview', async ({ page }) => {
   await page.goto('/?scoped-terminals')
-  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
+  const terminals = page.getByRole('tab', { name: 'Terminals', exact: true })
+  const chat = page.getByRole('region', { name: 'Task chat' })
+  await terminals.click()
 
   const shared = page.getByRole('region', { name: 'Terminal 1' })
   const scoped = page.getByRole('region', { name: 'Task shell' })
@@ -6878,16 +6882,28 @@ test('keeps the shared terminal attached while switching task terminals', async 
   await expect(scoped.getByRole('textbox')).toBeVisible()
 
   await page.getByRole('button', { name: 'Other task', exact: true }).click()
+  await expect(chat.locator('.chat__title')).toHaveText('Other task')
+  await expect(shared).toBeHidden()
+  await terminals.click()
   await expect(scoped).toHaveCount(0)
   await expect(shared.getByRole('textbox')).toBeVisible()
 
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click()
   await page.getByRole('button', { name: 'Ship it', exact: true }).click()
+  await expect(chat.locator('.chat__title')).toHaveText('Ship it')
+  await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeHidden()
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Other task', exact: true })).toHaveAttribute('aria-current', 'true')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(chat.locator('.chat__title')).toHaveText('Ship it')
+  await terminals.click()
   await expect(scoped.getByRole('textbox')).toBeVisible()
   const subscriptions = await page.evaluate(() =>
     (window as unknown as { __subscriptions: string[] }).__subscriptions,
   )
   expect(subscriptions.filter((id) => id === 'terminal-1')).toHaveLength(1)
-  expect(subscriptions.filter((id) => id === 'terminal-task')).toHaveLength(2)
+  expect(subscriptions.filter((id) => id === 'terminal-task')).toHaveLength(3)
 })
 
 test('marks shared terminals and filters the list and panes by type', async ({ page }) => {
@@ -6997,9 +7013,11 @@ test('streams read-only Codex command output beside a live shell', async ({ page
   await expect(output).toContainText('unused import')
 
   await page.getByRole('button', { name: /Other task/ }).click()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(commands).toHaveCount(0)
   await expect(shared).toBeVisible()
   await page.getByRole('button', { name: 'Ship it', exact: true }).click()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(output).toHaveText('On branch main clean')
 })
 
@@ -7021,9 +7039,11 @@ test('shows an interactive ACP terminal only for its owning task', async ({ page
   await expect.poll(() => page.evaluate(() => window.__writes)).toContain('x')
 
   await page.getByRole('button', { name: /Other task/ }).click()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(pane).toHaveCount(0)
   await expect(shared).toBeVisible()
   await page.getByRole('button', { name: 'Ship it', exact: true }).click()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(pane).toBeVisible()
   await publish([{ ...terminal, live: false }])
   await expect(pane).toHaveCount(0)
@@ -7469,6 +7489,7 @@ test('saves Quad and Single layouts while keeping the terminal instances', async
   await expect(page.getByRole('region', { name: 'Terminal 1', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Other task', exact: true }).click()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Other shell' }).getByRole('textbox')).toBeVisible()
 })
 

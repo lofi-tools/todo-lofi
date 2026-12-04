@@ -657,15 +657,8 @@ async function exerciseSplit(projectId: string, terminalId: string, title: strin
     const pane = terminalPane(title)
     return pane && terminalOutput(pane).match(/S4_VIEW:\d+/)?.[0]
   })
-  if (windowChecks) {
-    const mac = navigator.platform.startsWith('Mac')
-    await pressPaneShortcut(title, mac ? 'w' : 'W', !mac)
-  } else {
-    const hide = await waitFor('hide action in the shared terminal', () =>
-      Array.from(terminalPane(title)?.querySelectorAll('button') ?? [])
-        .find((entry) => entry.textContent === 'Hide pane' && !entry.disabled))
-    hide.click()
-  }
+  const mac = navigator.platform.startsWith('Mac')
+  await pressPaneShortcut(title, mac ? 'w' : 'W', !mac)
   await waitFor('first pane detached', () => !terminalPane(title))
   const reopen = await waitFor('hidden terminal instance', () => Array.from(document.querySelectorAll<HTMLButtonElement>('.terminal-list__item'))
     .find((entry) => !entry.disabled && entry.querySelector('span')?.textContent === title))
@@ -756,6 +749,7 @@ async function exerciseProjectSwitch(project: bridge.ProjectSnapshot, terminal: 
 
   const originalRow = await enabledButton(project.name)
   originalRow.click()
+  await openInspectorTab('terminals')
   await waitFor('same shell after switching projects', () => {
     const pane = terminalPane(terminal.title)
     return pane && terminalOutput(pane).includes('S4_PROJECT_BEFORE')
@@ -766,9 +760,10 @@ async function exerciseProjectSwitch(project: bridge.ProjectSnapshot, terminal: 
     secondRow.getAttribute('aria-current') === 'true'
       && document.querySelector('#inspector-tab-files[aria-selected="true"]'))
   originalRow.click()
-  await waitFor('Terminals still selected for the original project', () =>
+  await waitFor('Conversation selected when returning to the original project', () =>
     originalRow.getAttribute('aria-current') === 'true'
-      && document.querySelector('#inspector-tab-terminals[aria-selected="true"]'))
+      && document.querySelector('#inspector-tab-conversation[aria-selected="true"]'))
+  await openInspectorTab('terminals')
 }
 
 async function selectTask(title: string) {
@@ -863,7 +858,9 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
   })
   const other = await bridge.createDraft(project.id, INTERRUPTED_TASK)
   await selectTask(other.task.title)
-  await waitFor('second task is still a draft', () => chatState() === 'draft')
+  await waitFor('second conversation opens as a draft', () => chatState() === 'draft' &&
+    document.querySelector('#inspector-tab-conversation[aria-selected="true"]'))
+  await openInspectorTab('terminals')
   await waitFor('task pane hidden and shared pane still live', () => {
     const pane = terminalPane(shared.title)
     return !terminalPane(scoped.title) && pane?.querySelector('canvas') && terminalOutput(pane).includes('S4_VIEW:')
@@ -874,9 +871,9 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
       row.querySelector('.task__title')?.textContent === task.title && row.querySelector('.terminal-attention')))
   await openInspectorTab('review')
   await selectTask(task.title)
-  await openInspectorTab('conversation')
   await waitFor('scripted transcript after switching back', () =>
-    document.querySelector('.entry__permission-decision')?.textContent === 'allow')
+    document.querySelector('.entry__permission-decision')?.textContent === 'allow' &&
+    document.querySelector('#inspector-tab-conversation[aria-selected="true"]'))
   await waitFor('bell on the task’s Terminals tab', () =>
     document.querySelector('#inspector-tab-terminals .terminal-attention'))
   await openInspectorTab('terminals')

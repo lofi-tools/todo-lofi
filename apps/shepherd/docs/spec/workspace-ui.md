@@ -549,6 +549,8 @@ current layout and give future changes a point of comparison.
   header has no bottom border.
 - Opening a task either renders its conversation or shows the failure with
   **Retry** in the conversation pane; never leave the pane on a loading state.
+  Selecting a chat or opening a project's chat from the sidebar or switcher
+  brings that conversation to the middle pane.
 - Show the current checkout's branch below the composer, and the worktree path
   relative to the project root. A detached checkout shows `(no branch)` in
   the Git pane and `(no branch)` with the short commit hash below the composer. Both are

@@ -2059,6 +2059,7 @@ export function App() {
       return
     }
     recordCurrentScreen()
+    setMainView('conversation')
     const target = useReviewFilter ? filteredReviewTasks(project.id)[0] : undefined
     if (selectedProjectId() === project.id && loadedTasksFor() === project.id) {
       const cachedTarget = target ?? sidebarTasks()[0]
@@ -2093,6 +2094,7 @@ export function App() {
       return
     }
     recordCurrentScreen()
+    setMainView('conversation')
     setFreebuffProjectId(undefined)
     if (task.projectId === selectedProjectId() && isOpenTask(task.id)) {
       setSearchJump(undefined)
