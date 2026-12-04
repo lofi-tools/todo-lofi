@@ -700,7 +700,7 @@ export function TerminalPane(props: TerminalPaneProps) {
             aria-label={label()} aria-description={terminalStateLabel(launchState(entry()))} title={hint()}
             onClick={() => { setSelectedLaunch(id); if (entry().live) setFocusRequest({ id }) }}>
             <Show when={entry().setupTitle} fallback={<AgentIcon agent={agent() ?? ''} />}>
-              {(title) => <span>{title()}</span>}
+              {(title) => <span class="terminal-list__label">{title()}</span>}
             </Show>
             <TerminalCommandDot state={launchState(entry())} />
           </button>
@@ -735,123 +735,136 @@ export function TerminalPane(props: TerminalPaneProps) {
             disabled={!props.taskHasWorktree || pending() || !action.command.trim()} onClick={() => runProjectAction(action)}>{action.name}</button>}</For>
         </div>
       </Show>
-        <ul class="terminal-list" aria-label="Terminals">
-        <For each={typeShown('task') ? launchEntries().filter((entry) => !entry.setupTitle).reverse().map(({ id }) => id) : []}>
-          {launchTab}
-        </For>
-        <For each={typeShown('task') ? liveAgentTerminals().filter((entry) => agentPaneVisible(entry.id)) : []}>
-          {(entry) => (
-            <li class="terminal-list__row">
-              <button type="button" class="terminal-list__item terminal-list__item--agent"
-                aria-label={`agent: ${entry.title}`}
-                aria-description={terminalStateLabel(commandState(entry.id) ?? 'running')}
-                title={`agent: ${entry.title}`} onClick={() => {
-                setAgentPaneVisible(entry.id, true)
-                setFocusRequest({ id: entry.id })
-              }}>
-                <AgentIcon agent={props.agent ?? ''} />
-                <TerminalCommandDot state={commandState(entry.id) ?? 'running'} />
-              </button>
-            </li>
-          )}
-        </For>
-        <For each={listed()}>
-          {(entry) => {
-            let tab!: HTMLButtonElement
-            return <li class="terminal-list__row">
-              <button ref={tab} type="button" class="terminal-list__item"
-                aria-current={entry.id === active() ? 'true' : undefined}
-                aria-description={terminalStateLabel(commandState(entry.id))}
-                title={`${entry.scope === 'project' ? 'Project shared' : 'Task'} terminal · ${entry.endedAt === null ? 'live' : 'ended'}${contains(root(), entry.id) ? '' : ' · view closed'}`}
-                disabled={pending()} onClick={() => void run(() => show(entry.id))}>
-                <Show when={entry.scope === 'project'}><ProjectTerminalIcon /></Show>
-                <span>{entry.title}</span>
-                <TerminalCommandDot state={commandState(entry.id)} />
-                <Show when={props.attention.includes(entry.id)}>
-                  <span class="terminal-attention" role="img" aria-label="Terminal needs attention" />
-                </Show>
-              </button>
-              <TerminalActionsMenu title={entry.title} cwd={entry.cwd} disabled={pending()} contextTarget={() => tab}
-                contextOnly onShare={entry.scope === 'task' ? () => share(entry.id) : undefined} />
-            </li>
-          }}
-        </For>
-        <Show when={typeShown('freebuff') && freebuff()}>
-          <li class="terminal-list__row">
-            <button type="button" class="terminal-list__item" aria-current={props.freebuffFront ? 'true' : undefined}
-              aria-description={terminalStateLabel(freebuff()?.endedAt === null ? 'running' : 'ready')}
-              title={`Freebuff · live${props.freebuffFront ? ' · in front' : ''}`}
-              onClick={props.onOpenFreebuff}>
-              <FreebuffMark size={13} />
-              <span>Freebuff</span>
-              <TerminalCommandDot state={freebuff()?.endedAt === null ? 'running' : 'ready'} />
-            </button>
-          </li>
-        </Show>
-        <For each={typeShown('task') ? launchEntries().filter((entry) => !!entry.setupTitle).map(({ id }) => id) : []}>
-          {launchTab}
-        </For>
-        </ul>
-      <Show when={typeShown('task') && props.shown && props.taskHasWorktree ? props.taskId : undefined} keyed>
-        {(taskId) => <SetupRuns taskId={taskId} />}
-      </Show>
-      <Show when={visibleLaunch()}>
-        {(entry) => {
-          let header!: HTMLDivElement
-          return <section class="terminal-tile terminal-agent-launch" aria-label={entry().setupTitle ?? 'Agent launch terminal'}>
-            <div ref={header} class="terminal-pane__bar">
-              <span>{entry().setupTitle ?? 'Agent launch'}</span>
-              <div class="terminal-header__actions">
-                <TerminalActionsMenu title={entry().setupTitle ?? 'Agent launch'} cwd={entry().cwd} disabled={pending()} contextTarget={() => header} />
-                <Show when={entry().setupTitle && entry().live}>
-                  <CloseTerminalButton disabled={pending()} live
-                    onClick={() => void run(async () => { await bridge.closeTerminal(entry().id); await refreshLaunches() })} />
-                </Show>
-              </div>
-            </div>
-            <Show when={entry().command}><code class="terminal-agent-launch__command" title={entry().cwd}>{entry().command}</code></Show>
-            <Show when={entry().id} keyed>
-              {(id) => <TerminalCanvas terminalId={id} shown={props.shown} readOnly={!entry().live}
-                outputOnly={!entry().setupTitle} focusRequest={focusRequest()} onFocus={props.onTerminalFocus} />}
-            </Show>
-          </section>
-        }}
-      </Show>
-      <Show when={props.taskId} keyed>
-        <Show when={commands().size > 0}>
-          <CommandTerminals commands={commands()} shown={props.shown} agent={props.agent} />
-        </Show>
-      </Show>
-      <For each={typeShown('task') ? agentTerminalIds() : []}>
-        {(id) => (
-          <Show when={agentPaneVisible(id) && agentTerminal(id)}>
+      <div class="terminal-pane__workspace">
+        <ul class="terminal-list terminal-list--vertical" aria-label="Terminals"
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button.terminal-list__item:enabled'))
+            const current = tabs.findIndex((tab) => tab === event.target)
+            if (current < 0) return
+            event.preventDefault()
+            const offset = event.key === 'ArrowDown' ? 1 : -1
+            tabs[(current + offset + tabs.length) % tabs.length]?.focus()
+          }}>
+          <For each={typeShown('task') ? launchEntries().filter((entry) => !entry.setupTitle).reverse().map(({ id }) => id) : []}>
+            {launchTab}
+          </For>
+          <For each={typeShown('task') ? liveAgentTerminals().filter((entry) => agentPaneVisible(entry.id)) : []}>
             {(entry) => (
-              <section class="terminal-tile" data-agent-terminal aria-label={`agent: ${entry().title}`}>
-                <div class="terminal-pane__bar">
-                  <span>agent: {entry().title}</span>
-                  <div class="terminal-header__actions"><CloseTerminalButton live disabled={pending()} onClick={() => void run(async () => {
-                    await bridge.closeTerminal(id)
-                    setAgentPaneVisible(id, false)
-                  })} /></div>
-                </div>
-                <TerminalCanvas terminalId={id} shown={props.shown} focusRequest={focusRequest()} onFocus={props.onTerminalFocus} />
-              </section>
+              <li class="terminal-list__row">
+                <button type="button" class="terminal-list__item terminal-list__item--agent"
+                  aria-label={`agent: ${entry.title}`}
+                  aria-description={terminalStateLabel(commandState(entry.id) ?? 'running')}
+                  title={`agent: ${entry.title}`} onClick={() => {
+                  setAgentPaneVisible(entry.id, true)
+                  setFocusRequest({ id: entry.id })
+                }}>
+                  <AgentIcon agent={props.agent ?? ''} />
+                  <TerminalCommandDot state={commandState(entry.id) ?? 'running'} />
+                </button>
+              </li>
             )}
+          </For>
+          <For each={listed()}>
+            {(entry) => {
+              let tab!: HTMLButtonElement
+              return <li class="terminal-list__row">
+                <button ref={tab} type="button" class="terminal-list__item"
+                  aria-current={entry.id === active() ? 'true' : undefined}
+                  aria-description={terminalStateLabel(commandState(entry.id))}
+                  title={`${entry.title} · ${entry.scope === 'project' ? 'Project shared' : 'Task'} terminal · ${entry.endedAt === null ? 'live' : 'ended'}${contains(root(), entry.id) ? '' : ' · view closed'}`}
+                  disabled={pending()} onClick={() => void run(() => show(entry.id))}>
+                  <Show when={entry.scope === 'project'}><ProjectTerminalIcon /></Show>
+                  <span class="terminal-list__label">{entry.title}</span>
+                  <TerminalCommandDot state={commandState(entry.id)} />
+                  <Show when={props.attention.includes(entry.id)}>
+                    <span class="terminal-attention" role="img" aria-label="Terminal needs attention" />
+                  </Show>
+                </button>
+                <TerminalActionsMenu title={entry.title} cwd={entry.cwd} disabled={pending()} contextTarget={() => tab}
+                  contextOnly onShare={entry.scope === 'task' ? () => share(entry.id) : undefined} />
+              </li>
+            }}
+          </For>
+          <Show when={typeShown('freebuff') && freebuff()}>
+            <li class="terminal-list__row">
+              <button type="button" class="terminal-list__item" aria-current={props.freebuffFront ? 'true' : undefined}
+                aria-description={terminalStateLabel(freebuff()?.endedAt === null ? 'running' : 'ready')}
+                title={`Freebuff · live${props.freebuffFront ? ' · in front' : ''}`}
+                onClick={props.onOpenFreebuff}>
+                <FreebuffMark size={13} />
+                <span class="terminal-list__label">Freebuff</span>
+                <TerminalCommandDot state={freebuff()?.endedAt === null ? 'running' : 'ready'} />
+              </button>
+            </li>
           </Show>
-        )}
-      </For>
-      <Show when={firstMatchingPane(root(), paneVisible)} fallback={
-        <Show when={commands().size === 0 && !agentTerminalIds().some(agentPaneVisible)}>
-          <p class="empty">Open an instance or start a terminal.</p>
-        </Show>
-      }>
-        <div class="terminal-tree-root">
-          <TerminalTree node={root()!} terminal={terminal} paneVisible={paneVisible} shown={props.shown} select={setSelectedId} focusRequest={focusRequest()} onTerminalFocus={props.onTerminalFocus}
-            restart={restart} measure={(id, size) => measuredSizes.set(id, size)} path={[]} resize={resizeSplit} detach={detach} stop={(id) => void run(() => bridge.closeTerminal(id))} split={splitPane} beginDrag={beginDrag} moveWithKeyboard={moveWithKeyboard} pending={pending()}
-            share={share} />
-          <Show when={terminalDrag()}>{(drop) => <div class="terminal-layout-preview" aria-hidden="true"><TerminalLayoutPreview node={moveTerminal(root(), drop().source, drop().target, drop().edge)} source={drop().source} paneVisible={paneVisible} /></div>}</Show>
+          <For each={typeShown('task') ? launchEntries().filter((entry) => !!entry.setupTitle).map(({ id }) => id) : []}>
+            {launchTab}
+          </For>
+        </ul>
+        <div class="terminal-pane__body">
+          <Show when={typeShown('task') && props.shown && props.taskHasWorktree ? props.taskId : undefined} keyed>
+            {(taskId) => <SetupRuns taskId={taskId} />}
+          </Show>
+          <Show when={visibleLaunch()}>
+            {(entry) => {
+              let header!: HTMLDivElement
+              return <section class="terminal-tile terminal-agent-launch" aria-label={entry().setupTitle ?? 'Agent launch terminal'}>
+                <div ref={header} class="terminal-pane__bar">
+                  <span>{entry().setupTitle ?? 'Agent launch'}</span>
+                  <div class="terminal-header__actions">
+                    <TerminalActionsMenu title={entry().setupTitle ?? 'Agent launch'} cwd={entry().cwd} disabled={pending()} contextTarget={() => header} />
+                    <Show when={entry().setupTitle && entry().live}>
+                      <CloseTerminalButton disabled={pending()} live
+                        onClick={() => void run(async () => { await bridge.closeTerminal(entry().id); await refreshLaunches() })} />
+                    </Show>
+                  </div>
+                </div>
+                <Show when={entry().command}><code class="terminal-agent-launch__command" title={entry().cwd}>{entry().command}</code></Show>
+                <Show when={entry().id} keyed>
+                  {(id) => <TerminalCanvas terminalId={id} shown={props.shown} readOnly={!entry().live}
+                    outputOnly={!entry().setupTitle} focusRequest={focusRequest()} onFocus={props.onTerminalFocus} />}
+                </Show>
+              </section>
+            }}
+          </Show>
+          <Show when={props.taskId} keyed>
+            <Show when={commands().size > 0}>
+              <CommandTerminals commands={commands()} shown={props.shown} agent={props.agent} />
+            </Show>
+          </Show>
+          <For each={typeShown('task') ? agentTerminalIds() : []}>
+            {(id) => (
+              <Show when={agentPaneVisible(id) && agentTerminal(id)}>
+                {(entry) => (
+                  <section class="terminal-tile" data-agent-terminal aria-label={`agent: ${entry().title}`}>
+                    <div class="terminal-pane__bar">
+                      <span>agent: {entry().title}</span>
+                      <div class="terminal-header__actions"><CloseTerminalButton live disabled={pending()} onClick={() => void run(async () => {
+                        await bridge.closeTerminal(id)
+                        setAgentPaneVisible(id, false)
+                      })} /></div>
+                    </div>
+                    <TerminalCanvas terminalId={id} shown={props.shown} focusRequest={focusRequest()} onFocus={props.onTerminalFocus} />
+                  </section>
+                )}
+              </Show>
+            )}
+          </For>
+          <Show when={firstMatchingPane(root(), paneVisible)} fallback={
+            <Show when={commands().size === 0 && !agentTerminalIds().some(agentPaneVisible)}>
+              <p class="empty">Open an instance or start a terminal.</p>
+            </Show>
+          }>
+            <div class="terminal-tree-root">
+              <TerminalTree node={root()!} terminal={terminal} paneVisible={paneVisible} shown={props.shown} select={setSelectedId} focusRequest={focusRequest()} onTerminalFocus={props.onTerminalFocus}
+                restart={restart} measure={(id, size) => measuredSizes.set(id, size)} path={[]} resize={resizeSplit} detach={detach} stop={(id) => void run(() => bridge.closeTerminal(id))} split={splitPane} beginDrag={beginDrag} moveWithKeyboard={moveWithKeyboard} pending={pending()}
+                share={share} />
+              <Show when={terminalDrag()}>{(drop) => <div class="terminal-layout-preview" aria-hidden="true"><TerminalLayoutPreview node={moveTerminal(root(), drop().source, drop().target, drop().edge)} source={drop().source} paneVisible={paneVisible} /></div>}</Show>
+            </div>
+          </Show>
         </div>
-      </Show>
+      </div>
     </div>
   )
 }

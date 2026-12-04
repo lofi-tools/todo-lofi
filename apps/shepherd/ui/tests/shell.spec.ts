@@ -2322,9 +2322,13 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   })
   const rail = page.getByRole('navigation', { name: 'Your messages' })
   await expect(rail.getByRole('button')).toHaveCount(20)
-  const transcriptWrap = page.locator('.chat__transcript-wrap')
-  const bottomFade = /chat__transcript-wrap--fade-bottom/
-  await expect(transcriptWrap).not.toHaveClass(bottomFade)
+  const [railBounds, conversationBounds, bodyBounds] = await Promise.all([
+    rail.boundingBox(), page.getByRole('region', { name: 'Task chat' }).boundingBox(), page.locator('.chat__body').boundingBox(),
+  ])
+  if (!railBounds || !conversationBounds || !bodyBounds) throw new Error('Message rail layout is unavailable')
+  expect(railBounds.x - conversationBounds.x).toBeLessThan(12)
+  expect(railBounds.x + railBounds.width).toBeLessThanOrEqual(bodyBounds.x)
+  expect(railBounds.y + railBounds.height / 2).toBeCloseTo(bodyBounds.y + bodyBounds.height / 2)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const second = rail.getByRole('button', { name: 'Go to your message 2', exact: true })
   const initialLeft = await second.locator('span').evaluate((element) => element.getBoundingClientRect().left)
@@ -2339,14 +2343,14 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   await first.click()
   const transcript = page.getByRole('region', { name: 'Transcript' })
   await expect.poll(() => transcript.evaluate((element) => element.scrollTop)).toBeLessThan(100)
-  await expect(transcriptWrap).toHaveClass(bottomFade)
-  const fade = await transcriptWrap.evaluate((wrap) => {
-    const style = getComputedStyle(wrap, '::after')
-    return { background: style.backgroundImage, bottom: style.bottom, pointerEvents: style.pointerEvents }
-  })
-  expect(fade.background).toContain('linear-gradient(to top')
-  expect(fade.bottom).toBe('0px')
-  expect(fade.pointerEvents).toBe('none')
+  const composer = page.locator('.composer')
+  await expect(composer).toHaveCSS('box-shadow', / 0px -\d+px .*inset/)
+  const [transcriptBounds, composerBounds] = await Promise.all([transcript.boundingBox(), composer.boundingBox()])
+  if (!transcriptBounds || !composerBounds) throw new Error('Conversation layout is unavailable')
+  expect(transcriptBounds.y + transcriptBounds.height).toBeCloseTo(composerBounds.y)
+  expect(await page.locator('.chat__transcript-wrap').evaluate(
+    (wrapper) => getComputedStyle(wrapper, '::after').content,
+  )).toBe('none')
   await expect(first).toHaveClass(/message-rail__item--visible/)
   const last = rail.getByRole('button', { name: 'Go to your message 20', exact: true })
   await expect(last).not.toHaveClass(/message-rail__item--visible/)
@@ -2380,19 +2384,15 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   const positions = await rail.evaluate((element) => {
     const button = element.querySelectorAll('.message-rail__item')[19].getBoundingClientRect()
     const tooltip = element.querySelector('[role="tooltip"]')!.getBoundingClientRect()
-    const transcript = element.parentElement!.querySelector('.chat__transcript')!.getBoundingClientRect()
-    return { delta: Math.abs((button.top + button.bottom - tooltip.top - tooltip.bottom) / 2), railLeft: element.getBoundingClientRect().left, transcriptLeft: transcript.left, tooltipLeft: tooltip.left, buttonRight: button.right }
+    return { delta: Math.abs((button.top + button.bottom - tooltip.top - tooltip.bottom) / 2), tooltipLeft: tooltip.left, buttonRight: button.right }
   })
   expect(positions.delta).toBeLessThan(2)
-  expect(positions.railLeft - positions.transcriptLeft).toBeLessThan(8)
   expect(positions.tooltipLeft).toBeGreaterThan(positions.buttonRight)
   await last.click()
   await expect(last).toHaveClass(/message-rail__item--visible/)
   await expect(first).not.toHaveClass(/message-rail__item--visible/)
   await first.focus()
   await expect(rail.getByRole('tooltip')).toHaveText('Question 1')
-  await transcript.evaluate((element) => { element.scrollTop = element.scrollHeight })
-  await expect(transcriptWrap).not.toHaveClass(bottomFade)
 })
 
 test('selecting Antigravity Auto switches from Plan and sends Auto', async ({ page }) => {
@@ -5131,16 +5131,23 @@ test('shows an ended Freebuff session instead of forwarding keys', async ({ page
   await terminalOption.click()
 
   const freebuff = page.getByRole('region', { name: 'Freebuff terminal' })
+  const terminals = page.getByRole('tab', { name: 'Terminals', exact: true })
+  const conversation = page.getByRole('tab', { name: 'Conversation', exact: true })
   const tab = page.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: 'Freebuff', exact: true })
   await expect(freebuff.getByRole('textbox', { name: 'Terminal', exact: true })).toBeVisible()
+  await terminals.click()
   await expect(tab).toBeVisible()
+  await tab.click()
+  await expect(freebuff).toBeVisible()
   await page.evaluate(() => (window as unknown as { __endFreebuff: () => void }).__endFreebuff())
 
   await expect(freebuff).toContainText('Ended with exit code 130')
+  await terminals.click()
   await expect(tab).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: 'Restart' })).toHaveCount(0)
+  await conversation.click()
   const restart = freebuff.getByRole('button', { name: 'Restart' })
   await expect(restart).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: 'Restart' })).toHaveCount(0)
   await restart.hover()
   await expect(freebuff.getByRole('tooltip', { name: 'Restart' })).toBeVisible()
   const restartBounds = await restart.boundingBox()
@@ -7023,6 +7030,21 @@ test('marks shared terminals and filters the list and panes by type', async ({ p
 
   const shared = page.getByRole('region', { name: 'Terminal 1' })
   const scoped = page.getByRole('region', { name: 'Task shell' })
+  const list = page.getByRole('list', { name: 'Terminals' })
+  const sharedTab = list.getByRole('button', { name: 'Terminal 1', exact: true })
+  const taskTab = list.getByRole('button', { name: 'Task shell', exact: true })
+  const [sharedTabBounds, taskTabBounds, terminalBounds] = await Promise.all([
+    sharedTab.boundingBox(), taskTab.boundingBox(), shared.boundingBox(),
+  ])
+  if (!sharedTabBounds || !taskTabBounds || !terminalBounds) throw new Error('Terminal layout is unavailable')
+  expect(sharedTabBounds.x).toBeCloseTo(taskTabBounds.x)
+  expect(sharedTabBounds.y + sharedTabBounds.height).toBeLessThanOrEqual(taskTabBounds.y)
+  expect(taskTabBounds.x + taskTabBounds.width).toBeLessThanOrEqual(terminalBounds.x)
+  await sharedTab.press('ArrowDown')
+  await expect(taskTab).toBeFocused()
+  await taskTab.press('Enter')
+  await expect(taskTab).toHaveAttribute('aria-current', 'true')
+  await expect(scoped.getByRole('textbox')).toBeFocused()
   await expect(shared.locator('svg.terminal-scope-icon')).toHaveCount(1)
   await expect(scoped.locator('svg.terminal-scope-icon')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Task shell', exact: true }).locator('svg')).toHaveCount(0)
@@ -7483,6 +7505,9 @@ test('resizes a split and reopens a hidden terminal from the instance list', asy
   await expect(previewTab).toHaveAttribute('aria-selected', 'true')
   await expect(terminalsTab).toHaveAttribute('tabindex', '-1')
   await previewTab.press('Home')
+  const conversationTab = page.getByRole('tab', { name: 'Conversation', exact: true })
+  await expect(conversationTab).toBeFocused()
+  await conversationTab.press('ArrowRight')
   await expect(terminalsTab).toBeFocused()
   await expect(terminalsTab).toHaveAttribute('aria-selected', 'true')
 

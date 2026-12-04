@@ -80,8 +80,11 @@ current layout and give future changes a point of comparison.
   (`FreebuffMark`). Keep the scope and view state out of the row
   text: name it in the row's tooltip instead. A static **Terminals** heading
   shares its row with a segmented **Both / Project / Task** filter and the
-  icon-only **New terminal** button at the right. The filter narrows the always-visible instance list and
-  the panes; starting a terminal the filter hides returns it to **Both**.
+  icon-only **New terminal** button at the right. Stack the instance tabs
+  vertically on the left, beside the terminal panes and splits. Up and Down
+  move between tabs. Activating a tab focuses its terminal when it accepts input.
+  The filter narrows the tabs and the panes; starting a terminal the filter
+  hides returns it to **Both**.
   **New terminal** creates the selected scope; **Both**
   creates a task terminal and is disabled until a worktree exists. A task
   terminal can be shared with the project through **Share** in its header menu
@@ -606,8 +609,9 @@ current layout and give future changes a point of comparison.
 
 ## Conversation transcript
 
-- When the transcript overflows, show a vertically centered left-hand
-  navigation rail with one marker for each user message.
+- When the transcript overflows, show a navigation rail with one marker for
+  each user message. Align it near the pane's left edge and center it
+  vertically in the left column of the conversation grid.
   Hovering or focusing a marker previews the message; activating it scrolls to
   that message without changing the conversation. Highlight markers for messages
   in the viewport; when no user message is visible, highlight the preceding
@@ -649,9 +653,6 @@ current layout and give future changes a point of comparison.
   and leave their position alone once they scroll up. Opening a conversation,
   switching back to it, or returning to it from Settings or Freebuff starts at
   the latest row.
-- When messages continue below the visible transcript, fade the bottom edge
-  upwards into the conversation just above the composer. Clear the fade at
-  the latest row so the last message stays readable.
 
 ## Conversation composer
 
@@ -660,7 +661,8 @@ current layout and give future changes a point of comparison.
   shrink to fit a narrower pane. Keep the branch and checkout labels beneath
   the composer within the same width.
   Use the raised surface, slightly rounded corners, and a broad inset shadow
-  across the whole card. The blue focus border encloses both rows. The current
+  across the whole card. The rounded card casts a soft outer shadow upwards
+  over the content above it. The blue focus border encloses both rows. The current
   radius is 12 px and the card has 8 px of padding on every side. Use a muted
   15 px placeholder and open space between the transcript and the card. The
   transparent text area shares the plus button's 4 px horizontal inset and

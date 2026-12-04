@@ -1948,16 +1948,6 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 
 .chat__transcript-wrap[hidden] { display: none; }
 
-.chat__transcript-wrap--fade-bottom::after {
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0;
-  height: min(56px, 100%);
-  background: linear-gradient(to top, var(--surface), color-mix(in srgb, var(--surface) 72%, transparent) 25%, transparent);
-  pointer-events: none;
-  content: '';
-}
-
 .workspace-conversation:not(.workspace-conversation--preview) .chat:has(.chat__transcript-wrap:not([hidden]))::after {
   position: absolute;
   z-index: 1;
@@ -1977,18 +1967,24 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   overflow: auto;
 }
 
-.chat__transcript--rail { padding-inline-start: 32px; }
+.chat__rail {
+  position: relative;
+  grid-area: 1 / 1;
+  min-height: 0;
+  pointer-events: none;
+}
 
 .message-rail {
   position: absolute;
   z-index: 2;
   top: 50%;
-  left: 2px;
+  inset-inline-start: 4px;
   width: 20px;
   max-height: calc(100% - 24px);
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
+  pointer-events: auto;
 }
 
 .message-rail__items {
@@ -2790,7 +2786,13 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   border: 1px solid var(--border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-raised) 96%, var(--text));
-  box-shadow: inset 0 0 64px 10px var(--inset-shadow);
+  box-shadow:
+    0 -22px 42px -14px var(--menu-shadow),
+    inset 0 0 64px 10px var(--inset-shadow);
+}
+
+.workspace-conversation:not(.workspace-conversation--preview) .chat__body:has(.chat__transcript-wrap:not([hidden])) ~ .composer {
+  margin-top: 0;
 }
 
 /* The model popover's top-layer focus does not reach the composer's :focus-within. */
@@ -3300,12 +3302,20 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   object-fit: contain;
 }
 
+.terminal-pane__workspace {
+  display: grid;
+  grid-template-columns: min(30%, 168px) minmax(0, 1fr);
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
 .terminal-pane__body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  flex: 1;
+  overflow: auto;
 }
 
 .terminal-list {
@@ -3338,6 +3348,24 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 
 .terminal-list__item--agent {
   padding-inline: 6px;
+}
+
+.terminal-list--vertical {
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.terminal-list--vertical .terminal-list__item {
+  width: 100%;
+  min-width: 0;
+}
+
+.terminal-list__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .terminal-list__item[aria-current='true'] {
