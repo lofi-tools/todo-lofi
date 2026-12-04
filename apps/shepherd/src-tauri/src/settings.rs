@@ -152,10 +152,12 @@ pub enum SettingKey {
     PreviewServers,
     #[serde(rename = "preview.url")]
     PreviewUrl,
+    #[serde(rename = "preview.urls")]
+    PreviewUrls,
 }
 
 impl SettingKey {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::AgentPriority,
         Self::AgentModelPreferences,
         Self::OnboardingCompleted,
@@ -171,6 +173,7 @@ impl SettingKey {
         Self::WorktreeSetup,
         Self::PreviewServers,
         Self::PreviewUrl,
+        Self::PreviewUrls,
     ];
 
     fn name(self) -> &'static str {
@@ -190,6 +193,7 @@ impl SettingKey {
             Self::WorktreeSetup => "worktree.setup",
             Self::PreviewServers => "preview.servers",
             Self::PreviewUrl => "preview.url",
+            Self::PreviewUrls => "preview.urls",
         }
     }
 
@@ -206,7 +210,7 @@ impl SettingKey {
             Self::AttachmentBytes => json!(DEFAULT_ATTACHMENT_BYTES),
             Self::Scrollback => json!(DEFAULT_SCROLLBACK),
             Self::ProjectEnvironment | Self::PreviewUrl | Self::WorktreeSetup => Value::Null,
-            Self::PreviewServers => json!([]),
+            Self::PreviewServers | Self::PreviewUrls => json!([]),
         }
     }
 
@@ -218,6 +222,7 @@ impl SettingKey {
                 | Self::WorktreeSetup
                 | Self::PreviewServers
                 | Self::PreviewUrl
+                | Self::PreviewUrls
         )
     }
 
@@ -240,6 +245,16 @@ impl SettingKey {
             }
             Self::PreviewServers if !valid_preview_servers(value) => {
                 "Enter valid server names, commands, and unique port variables."
+            }
+            Self::PreviewUrls
+                if !value.as_array().is_some_and(|urls| {
+                    urls.iter().all(|url| {
+                        url.as_str()
+                            .is_some_and(|url| shep_core::projects::parse_preview_url(url).is_some())
+                    })
+                }) =>
+            {
+                "Enter loopback HTTP(S) preview URLs."
             }
             Self::ProjectEnvironment
                 if serde_json::from_value::<crate::project_environment::ProjectEnvironment>(
@@ -1003,11 +1018,15 @@ pub async fn set_setting(
         crate::attention::authorize_notifications().await?;
     }
     let refresh_preview = matches!(edit.key, SettingKey::PreviewUrl);
+    let forget_preview_wrapper = matches!(edit.key, SettingKey::PreviewUrls);
     let clear_preview = refresh_preview && edit.value.is_none();
     let project_id = edit.project_id.clone();
     let snapshot = state.preferences.edit(project.as_deref(), edit).await?;
     if refresh_preview {
         state.refresh_project_preview_overrides().await?;
+    }
+    if forget_preview_wrapper && let Some(project_id) = project_id.as_deref() {
+        state.forget_preview_wrapper(project_id).await;
     }
     if clear_preview && let Some(project_id) = project_id {
         state

@@ -51,6 +51,7 @@ const autosavedSettingNames: Partial<Record<bridge.SettingKey, string>> = {
   'terminal.scrollback_lines': 'Terminal scrollback',
   'files.show_dotfiles': 'Show dotfiles',
   'preview.url': 'Preview URL',
+  'preview.urls': 'Preview URLs',
   'agents.priority': 'Agent priority',
   'agents.model_preferences': 'Agent model settings',
 }
@@ -1682,7 +1683,8 @@ export function App() {
     const sidebarStop = sidebarHidden() || settingsOpen() ? undefined
       : sidebar?.querySelector<HTMLElement>('.project[aria-current="true"]')
     const chatStop = settingsOpen() ? document.querySelector<HTMLElement>('.settings__nav button[aria-current="true"]')
-      : mainView() === 'conversation' ? promptInput?.disabled ? transcript : promptInput : undefined
+      : mainView() === 'conversation' ? promptInput?.disabled ? transcript : promptInput
+        : mainView() === 'preview' && !promptInput?.disabled ? promptInput : undefined
     const stops = terminalStops.length && terminalGroup.some((stop) => stop === target) ? terminalGroup
       : [sidebarStop, chatStop, ...terminalGroup, tab].filter((stop): stop is HTMLElement => !!stop)
     if (!stops.length) return
@@ -3339,9 +3341,11 @@ export function App() {
             {paneTabButtons(MAIN_TABS, mainView)}
           </div>
         </Show>
-        <div class="workspace-conversation" role="tabpanel" id="inspector-panel-conversation"
-          aria-labelledby="inspector-tab-conversation" tabIndex={0} hidden={settingsOpen() || mainView() !== 'conversation'}>
-        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state}>
+        <div class="workspace-conversation" classList={{ 'workspace-conversation--preview': mainView() === 'preview' }}
+          role={mainView() === 'conversation' ? 'tabpanel' : undefined} id="inspector-panel-conversation"
+          aria-labelledby={mainView() === 'conversation' ? 'inspector-tab-conversation' : undefined}
+          tabIndex={mainView() === 'conversation' ? 0 : undefined} hidden={settingsOpen() || mainView() === 'terminals'}>
+        <section class="chat" aria-label={mainView() === 'conversation' ? 'Task chat' : undefined} data-task-state={workspace()?.task.state}>
           <Show when={workspace()}>
             {(current) => (
               <header class="pane-header">
@@ -3766,7 +3770,8 @@ export function App() {
         </section>
         </div>
 
-        <div class="workspace-main-pane" ref={terminalPanel} hidden={settingsOpen() || mainView() === 'conversation'}>
+        <div class="workspace-main-pane" classList={{ 'workspace-main-pane--preview': mainView() === 'preview' }}
+          ref={terminalPanel} hidden={settingsOpen() || mainView() === 'conversation'}>
           <InspectorPanel id="terminals" active={mainView()}>
             <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
               {(projectId) => <TerminalPane
@@ -3795,6 +3800,9 @@ export function App() {
           <InspectorPanel id="preview" active={mainView()}>
             <Show when={selectedProjectId()} keyed fallback={<p class="empty">Select a project to preview.</p>}>
               {(projectId) => <PreviewPane projectId={projectId} url={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.url'] ?? selectedProject()?.previewUrl}
+                additionalUrls={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.urls'] ?? []}
+                canSaveUrls={preferencesEditable() && !savingPreference() && !preferences()?.projectLocal?.[selectedProject()?.path ?? '']?.['preview.urls']}
+                onSaveUrls={(urls) => editPreference('preview.urls', urls, projectId)}
                 taskId={workspace()?.task.id}
                 taskHasWorktree={!!workspace()?.task.worktreePath}
                 servers={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.servers'] ?? []}

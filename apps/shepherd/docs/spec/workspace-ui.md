@@ -253,10 +253,16 @@ current layout and give future changes a point of comparison.
   separate and keep ended launch scrollback available during the current app
   session. The development environment setup terminal stays interactive. Show
   historical captured output for imported setup commands in **Setup runs**.
-- In Preview, offer **Project settings** when the selected project has no
-  preview URL. A valid `preview.url` in the project's `.config/shepherd/settings.json`
-  overrides the saved URL without changing it. **Settings → Projects** saves or clears that project's loopback
-  URL. When it is configured, show the address, **Reload**, **Open in browser**,
+- When the project has no preview URLs, list loopback HTTP URL suggestions for
+  TCP listeners owned by its running terminal sessions. The user can select
+  and save one or more suggestions. Offer **Project settings** to edit the URLs
+  directly. The project can define `preview.url` and an additional `preview.urls`
+  list. Values in the repository's `.config/shepherd/settings.json` take
+  precedence over the corresponding saved values.
+  Show a tab for each URL when there is more than one. Fill the middle pane with
+  the selected preview and overlay the existing composer card at the bottom.
+  Keep the chat header, transcript and branch and worktree labels out of Preview.
+  Show the address, **Reload**, **Open in browser**,
   **Open annotation wrapper**, and **Project settings** above the sandboxed page.
   Project settings may define named preview commands and port variables. Opening
   Preview starts them once per task worktree, assigns available ports and passes

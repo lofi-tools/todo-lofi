@@ -634,16 +634,20 @@ export function setProjectPreviewUrl(projectId: string, url: string): Promise<Pr
   return invoke<ProjectList>('set_project_preview_url', { projectId, url })
 }
 
-export function openProjectPreview(projectId: string, taskId?: string): Promise<void> {
-  return invoke<void>('open_project_preview', { projectId, taskId: taskId ?? null })
+export function discoverPreviewUrls(projectId: string): Promise<string[]> {
+  return invoke<string[]>('discover_preview_urls', { projectId })
+}
+
+export function openProjectPreview(projectId: string, taskId: string | undefined, url: string): Promise<void> {
+  return invoke<void>('open_project_preview', { projectId, taskId: taskId ?? null, url })
 }
 
 export function startPreviewServers(projectId: string, taskId: string): Promise<{ url: string; terminalIds: string[] }> {
   return invoke('start_preview_servers', { projectId, taskId })
 }
 
-export function openProjectAnnotationWrapper(projectId: string, taskId: string | null): Promise<string> {
-  return invoke<string>('open_project_annotation_wrapper', { projectId, taskId })
+export function openProjectAnnotationWrapper(projectId: string, taskId: string | null, url: string): Promise<string> {
+  return invoke<string>('open_project_annotation_wrapper', { projectId, taskId, url })
 }
 
 export interface PreviewBounds {
@@ -1400,6 +1404,7 @@ export interface SettingsValues {
   'worktree.setup': WorktreeSetup | null
   'preview.servers': PreviewService[]
   'preview.url': string | null
+  'preview.urls': string[]
 }
 
 export interface PreviewService { name: string; command: string; portVariable?: string | null }

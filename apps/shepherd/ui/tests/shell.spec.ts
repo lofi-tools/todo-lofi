@@ -952,6 +952,8 @@ test.beforeEach(async ({ context }) => {
           }
           case 'open_project_preview':
             throw { message: `Could not open the preview in a browser. ${args.projectId}` }
+          case 'discover_preview_urls':
+            return options.has('preview-discovery') ? ['http://localhost:1431/', 'http://localhost:1433/'] : []
           case 'open_project_annotation_wrapper':
             annotationWrapperOpens.push(args.projectId)
             return `http://127.0.0.1:4310/preview/${args.projectId}/`
@@ -2709,7 +2711,7 @@ test('edits structured worktree commands and preserves argument boundaries', asy
   await terminal.getByLabel('Recovery instructions').fill('Fix the command and retry.')
   await shellCommand.fill('zsh -i')
 
-  const alignedControls = [page.getByLabel('Preview URL'),
+  const alignedControls = [page.getByLabel('Preview URL', { exact: true }),
     readinessCommand, wrapperCommand, shellCommand, terminal.getByLabel('Recovery instructions')]
   const controls = await Promise.all(alignedControls.map((control) => control.boundingBox()))
   const column = controls[0]?.x
@@ -2763,8 +2765,8 @@ test('opens repository-managed settings in the editor and autosaves editable val
   await expect(project.getByRole('region', { name: 'Project actions' })).not.toContainText('repo-managed')
   await expect(project.getByRole('region', { name: 'Approvals', exact: true })).not.toContainText('repo-managed')
   await expect(page.getByRole('checkbox', { name: 'Show archived tasks' })).toBeDisabled()
-  await expect(page.getByRole('textbox', { name: 'Preview URL' })).toHaveAttribute('readonly', '')
-  await expect(page.getByRole('textbox', { name: 'Preview URL' })).toHaveValue('http://localhost:3400/')
+  await expect(page.getByRole('textbox', { name: 'Preview URL', exact: true })).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('textbox', { name: 'Preview URL', exact: true })).toHaveValue('http://localhost:3400/')
   const script = page.getByRole('textbox', { name: 'Worktree setup script' })
   await expect(script).toHaveValue('direnv allow')
   await expect(script).toHaveAttribute('readonly', '')
@@ -2828,7 +2830,7 @@ test('saves a project preview URL and loads and reloads a sandboxed page', async
   const tab = page.getByRole('tab', { name: 'Preview' })
   await tab.click()
   await page.getByRole('button', { name: 'Project settings', exact: true }).click()
-  const setting = page.getByRole('textbox', { name: 'Preview URL' })
+  const setting = page.getByRole('textbox', { name: 'Preview URL', exact: true })
   await setting.fill('https://example.com')
   await setting.press('Enter')
   await expect(page.getByRole('region', { name: 'Preview & services' }).getByRole('alert')).toContainText('Enter a loopback HTTP or HTTPS URL')
@@ -2869,6 +2871,46 @@ test('saves a project preview URL and loads and reloads a sandboxed page', async
   await expect(page.getByTitle('Project website')).toHaveCount(0)
 })
 
+test('saves discovered preview URLs and keeps the composer over each preview tab', async ({ page }) => {
+  const urls = ['http://localhost:1431/', 'http://localhost:1433/']
+  for (const [index, url] of urls.entries()) {
+    await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: `<h1>Local server ${index + 1}</h1>` }))
+  }
+  await page.goto('/?preview-discovery')
+  const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true })
+  await prompt.fill('Check both servers')
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click()
+  const suggestions = page.getByRole('group', { name: 'Servers running in project terminals' })
+  for (const url of urls) await suggestions.getByRole('checkbox', { name: url }).check()
+  await suggestions.getByRole('button', { name: 'Use selected URLs' }).click()
+  const tabs = page.getByRole('tablist', { name: 'Preview URLs' })
+  const first = tabs.getByRole('tab', { name: 'localhost:1431' })
+  const second = tabs.getByRole('tab', { name: 'localhost:1433' })
+  await expect(first).toHaveAttribute('aria-selected', 'true')
+  const preview = page.getByRole('tabpanel', { name: 'Preview', exact: true })
+  const activeFrame = preview.locator('iframe:visible')
+  await expect(activeFrame).toHaveAttribute('src', urls[0])
+  await first.press('ArrowRight')
+  await expect(second).toBeFocused()
+  await expect(activeFrame).toHaveAttribute('src', urls[1])
+  await expect(activeFrame.contentFrame().getByRole('heading')).toHaveText('Local server 2')
+  await expect(prompt).toHaveValue('Check both servers')
+  await expect(page.locator('.chat__workspace-details')).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeHidden()
+  const [frameBounds, paneBounds, composerBounds] = await Promise.all([
+    activeFrame.boundingBox(), preview.boundingBox(), page.locator('.composer').boundingBox(),
+  ])
+  if (!frameBounds || !paneBounds || !composerBounds) throw new Error('Preview layout is unavailable')
+  expect(frameBounds.width).toBe(paneBounds.width)
+  expect(frameBounds.y + frameBounds.height).toBe(paneBounds.y + paneBounds.height)
+  expect(composerBounds.y).toBeGreaterThan(frameBounds.y)
+  expect(composerBounds.y + composerBounds.height).toBeLessThan(frameBounds.y + frameBounds.height)
+
+  await page.reload()
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click()
+  await expect(tabs.getByRole('tab')).toHaveCount(2)
+})
+
 test('selects a preview element without activating it and adds an editable note to the prompt', async ({ context, page }) => {
   await context.addInitScript({ path: fileURLToPath(new URL('../src/preview-annotation.js', import.meta.url)) })
   const url = 'http://localhost:1431/annotation-fixture'
@@ -2883,8 +2925,8 @@ test('selects a preview element without activating it and adds an editable note 
   await expect(page.getByRole('region', { name: 'Task chat' })).toBeHidden()
   await expect(page.locator('.workspace-main-pane').getByRole('tabpanel', { name: 'Preview' })).toBeVisible()
   await page.getByRole('button', { name: 'Project settings', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Preview URL' }).fill(url)
-  await page.getByRole('textbox', { name: 'Preview URL' }).press('Enter')
+  await page.getByRole('textbox', { name: 'Preview URL', exact: true }).fill(url)
+  await page.getByRole('textbox', { name: 'Preview URL', exact: true }).press('Enter')
   await expect(page.getByText('Saved Preview URL for demo', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const button = page.frameLocator('iframe[title="Project website"]').getByRole('button', { name: 'Buy now' })
@@ -2987,9 +3029,9 @@ test('adds a screenshot note with image coordinates when the page blocks framing
   await page.goto('/?screenshot-save-retry')
   await page.getByRole('tab', { name: 'Preview' }).click()
   await page.getByRole('button', { name: 'Project settings', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Preview URL' }).fill(url)
+  await page.getByRole('textbox', { name: 'Preview URL', exact: true }).fill(url)
   const blockedFrame = page.waitForEvent('requestfailed', (request) => request.url() === url && request.isNavigationRequest())
-  await page.getByRole('textbox', { name: 'Preview URL' }).press('Enter')
+  await page.getByRole('textbox', { name: 'Preview URL', exact: true }).press('Enter')
   await expect(page.getByText('Saved Preview URL for demo', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await blockedFrame
@@ -5541,13 +5583,13 @@ test('navigates project settings without changing the active project', async ({ 
   const demo = page.getByRole('region', { name: 'demo', exact: true })
   await expect(overview.getByText('Import all from')).toBeVisible()
   await expect(overview.getByRole('button', { name: 'Add project' })).toBeVisible()
-  await expect(overview.getByLabel('Preview URL')).toHaveCount(0)
+  await expect(overview.getByLabel('Preview URL', { exact: true })).toHaveCount(0)
   await projects.getByRole('button', { name: 'notes', exact: true }).click()
   await expect(projects.getByRole('button', { name: 'notes', exact: true })).toHaveAttribute('aria-current', 'true')
   await expect(notes.getByText('/tmp/notes', { exact: true })).toBeVisible()
   await expect(notes.getByText('Import all from')).toHaveCount(0)
   await expect(notes.getByRole('button', { name: 'Add project' })).toHaveCount(0)
-  await expect(notes.getByLabel('Preview URL')).toBeVisible()
+  await expect(notes.getByLabel('Preview URL', { exact: true })).toBeVisible()
   const showArchived = notes.getByRole('checkbox', { name: 'Show archived tasks' })
   await expect(showArchived).not.toBeChecked()
   await expect(notes.getByText('Inherited from Workspace', { exact: false })).toHaveCount(0)
@@ -5563,13 +5605,13 @@ test('navigates project settings without changing the active project', async ({ 
   await expect(overview.getByRole('button', { name: 'Add project' })).toBeVisible()
   await expect(notes).toHaveCount(0)
   await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(notes.getByLabel('Preview URL')).toBeVisible()
+  await expect(notes.getByLabel('Preview URL', { exact: true })).toBeVisible()
   await page.getByRole('navigation', { name: 'Settings categories' }).getByRole('button', { name: 'Projects', exact: true }).click()
   await expect(overview.getByText('Import all from')).toBeVisible()
-  await expect(overview.getByLabel('Preview URL')).toHaveCount(0)
+  await expect(overview.getByLabel('Preview URL', { exact: true })).toHaveCount(0)
   await projects.getByRole('button', { name: 'demo', exact: true }).click()
   await expect(demo.getByText('/tmp/demo', { exact: true })).toBeVisible()
-  await expect(demo.getByLabel('Preview URL')).toBeVisible()
+  await expect(demo.getByLabel('Preview URL', { exact: true })).toBeVisible()
   await expect(demo.getByLabel('Show archived tasks')).toBeVisible()
   await expect(demo.getByLabel('Attachment limit (bytes)')).toHaveCount(0)
   await expect(demo.getByLabel('Terminal scrollback (lines)')).toHaveCount(0)

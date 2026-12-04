@@ -112,6 +112,28 @@ function ProjectPreviewSetting(props: { url?: string | null; localOverride: bool
   )
 }
 
+function AdditionalPreviewUrls(props: { urls: string[]; localOverride: boolean; editable: boolean; onSave: (urls: string[]) => Promise<void> }) {
+  const saved = () => props.urls.join('\n')
+  const field = createSimpleEdit(saved, (text: string) => props.onSave(
+    [...new Set(text.split('\n').map((url) => url.trim()).filter(Boolean))],
+  ))
+  function save(retry = false) {
+    if (props.editable && !props.localOverride && field.draft().trim() !== saved()) void field.save(field.draft().trim(), retry)
+  }
+  return (
+    <form class="settings__project" onSubmit={(event) => { event.preventDefault(); save(true) }}>
+      <label class="settings__row settings__preview-url">
+        <span>Additional preview URLs</span>
+        <textarea {...plainTextInput} rows={3} value={field.draft()} onInput={(event) => field.edit(event.currentTarget.value)}
+          onBlur={() => save()} disabled={!props.editable} readOnly={field.saving() || props.localOverride}
+          placeholder="One loopback URL per line" />
+      </label>
+      <Show when={props.localOverride}><p class="empty settings__field-note">From repository</p></Show>
+      <Show when={field.error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+    </form>
+  )
+}
+
 function ProjectPreviewServers(props: { value: PreviewService[]; localOverride: boolean; editable: boolean; onSave: (value: PreviewService[] | null) => Promise<void> }) {
   const [servers, setServers] = createSignal<PreviewService[]>(structuredClone(props.value))
   const saved = () => JSON.stringify(props.value)
@@ -911,10 +933,13 @@ function ProjectSettings(props: { projectId: string; project: ProjectSnapshot; s
       </ProjectSettingsSection>
     </Show>
     <Show when={show('preview & services url server background command port')}>
-      <ProjectSettingsSection title="Preview & services" managed={[repoManaged('preview.url'), repoManaged('preview.servers')]}>
+      <ProjectSettingsSection title="Preview & services" managed={[repoManaged('preview.url'), repoManaged('preview.urls'), repoManaged('preview.servers')]}>
         <ProjectPreviewSetting url={repoManaged('preview.url') ? local()['preview.url'] : preferences()?.['preview.url'] ?? props.project.previewUrl}
           localOverride={repoManaged('preview.url')} editable={editable()}
           onSave={(url) => settings.onEditPreference('preview.url', url.trim() || null, projectId)} />
+        <AdditionalPreviewUrls urls={preferences()?.['preview.urls'] ?? []}
+          localOverride={repoManaged('preview.urls')} editable={editable()}
+          onSave={(urls) => settings.onEditPreference('preview.urls', urls, projectId)} />
         <ProjectPreviewServers value={preferences()?.['preview.servers'] ?? []}
           localOverride={repoManaged('preview.servers')} editable={editable()}
           onSave={(value) => settings.onEditPreference('preview.servers', value, projectId)} />

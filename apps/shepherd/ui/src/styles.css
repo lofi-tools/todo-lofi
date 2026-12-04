@@ -3095,6 +3095,25 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 }
 
 .workspace-main-pane { grid-area: 2 / conversation; }
+.workspace-main-pane--preview { padding: 0; }
+
+.workspace-conversation--preview {
+  align-self: end;
+  z-index: 3;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.workspace-conversation--preview .chat > :not(.composer) {
+  display: none;
+}
+
+.workspace-conversation--preview .composer {
+  pointer-events: auto;
+  background-color: var(--surface-raised);
+  margin-bottom: 12px;
+}
+
 .inspector__pane { border-left: 1px solid var(--border); }
 
 .inspector__panel {
@@ -3150,7 +3169,38 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 .terminal-close:hover .terminal-close__tooltip, .terminal-close:focus-within .terminal-close__tooltip { visibility: visible; }
 
 .preview-pane__view {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+}
+
+.preview-pane__view[hidden],
+.preview-pane__page[hidden] { display: none; }
+
+.preview-pane__page {
+  flex: 1;
+  min-height: 0;
+}
+
+.preview-pane__tabs,
+.preview-pane__bar,
+.preview-pane__suggestions { padding: 8px 12px; }
+
+.preview-pane__tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.preview-pane__tab { white-space: nowrap; }
+.preview-pane__tab[aria-selected='true'] { background: var(--surface-raised); border-color: var(--focus); }
+
+.preview-pane__suggestions fieldset {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
 }
 
 .preview-pane {
@@ -3176,8 +3226,7 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   flex: 1;
   width: 100%;
   min-height: 8rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0;
   background: var(--preview-background);
 }
 

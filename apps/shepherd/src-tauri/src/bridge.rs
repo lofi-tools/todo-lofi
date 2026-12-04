@@ -1969,6 +1969,93 @@ impl ShellState {
             .ok_or_else(|| BridgeError::new("preview", "Set the project preview URL first."))
     }
 
+    async fn additional_preview_targets(&self, project_path: &Path) -> Vec<tauri::Url> {
+        let configured = self
+            .preferences
+            .value(Some(project_path), SettingKey::PreviewUrls)
+            .await;
+        configured
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|url| shep_core::projects::parse_preview_url(url.as_str()?))
+            .collect()
+    }
+
+    pub(crate) async fn forget_preview_wrapper(&self, project_id: &str) {
+        self.preview_server.forget_project(project_id).await;
+    }
+
+    async fn preview_targets(
+        &self,
+        project_id: &str,
+        task_id: Option<&str>,
+    ) -> Result<Vec<tauri::Url>, BridgeError> {
+        let project_path = self
+            .core
+            .lock()
+            .await
+            .project_path(&ProjectId::new(project_id))?;
+        let mut targets = self.additional_preview_targets(&project_path).await;
+        match self.preview_target(project_id, task_id).await {
+            Ok(primary) => {
+                targets.retain(|url| url != &primary);
+                targets.insert(0, primary);
+            }
+            Err(error) if targets.is_empty() => return Err(error),
+            Err(_) => {}
+        }
+        Ok(targets)
+    }
+
+    async fn preview_target_for(
+        &self,
+        project_id: &str,
+        task_id: Option<&str>,
+        url: Option<&str>,
+    ) -> Result<tauri::Url, BridgeError> {
+        let targets = self.preview_targets(project_id, task_id).await?;
+        let mut targets = targets.into_iter();
+        let selected = match url {
+            Some(url) => shep_core::projects::parse_preview_url(url)
+                .and_then(|requested| targets.find(|target| *target == requested)),
+            None => targets.next(),
+        };
+        selected.ok_or_else(|| {
+            BridgeError::new("preview", "This URL is not configured for the project.")
+        })
+    }
+
+    #[cfg(unix)]
+    async fn discover_preview_urls(&self, project_id: String) -> Result<Vec<String>, BridgeError> {
+        let project_id = ProjectId::new(project_id);
+        let terminal_ids = {
+            let core = self.core.lock().await;
+            core.project_path(&project_id)?;
+            core.terminal_list(&project_id)
+                .terminals
+                .into_iter()
+                .filter(|terminal| terminal.ended_at.is_none())
+                .map(|terminal| TerminalId::new(terminal.id))
+                .collect::<Vec<_>>()
+        };
+        let sessions = self
+            .terminals
+            .engine
+            .lock()
+            .await
+            .live_session_ids(&terminal_ids)
+            .map_err(|error| BridgeError::new("preview", error.to_string()))?;
+        crate::pty_terminal::listening_urls(&sessions)
+            .await
+            .map_err(|error| {
+                BridgeError::new(
+                    "preview",
+                    format!("Could not detect project servers: {error}"),
+                )
+            })
+    }
+
     pub async fn start_preview_servers(
         &self,
         project_id: String,
@@ -1993,7 +2080,7 @@ impl ShellState {
             BridgeError::new("preview", format!("Invalid preview servers: {error}"))
         })?;
         if services.is_empty() {
-            let target = self.preview_target(&project_id, None).await?;
+            let target = self.preview_target_for(&project_id, None, None).await?;
             return Ok(PreviewLaunch {
                 url: target.to_string(),
                 terminal_ids: Vec::new(),
@@ -2067,7 +2154,15 @@ impl ShellState {
                     ports.get("PORT").copied().unwrap_or(1),
                 )
             } else {
-                self.core.lock().await.project_preview_url(&project)?
+                let legacy = self.core.lock().await.project_preview_url(&project)?;
+                match legacy {
+                    Some(url) => Some(url),
+                    None => self
+                        .additional_preview_targets(&project_path)
+                        .await
+                        .into_iter()
+                        .next(),
+                }
             }
             .ok_or_else(|| BridgeError::new("preview", "Set a valid project preview URL first."))?;
             drop(listeners);
@@ -2160,8 +2255,11 @@ impl ShellState {
         &self,
         project_id: String,
         task_id: Option<String>,
+        url: Option<String>,
     ) -> Result<(), BridgeError> {
-        let url = self.preview_target(&project_id, task_id.as_deref()).await?;
+        let url = self
+            .preview_target_for(&project_id, task_id.as_deref(), url.as_deref())
+            .await?;
         open_in_browser(url).await.map_err(|error| {
             BridgeError::new(
                 "preview",
@@ -2174,6 +2272,7 @@ impl ShellState {
         &self,
         project_id: String,
         task_id: Option<String>,
+        url: Option<String>,
     ) -> Result<tauri::Url, BridgeError> {
         if let Some(task_id) = &task_id {
             let workspace = self
@@ -2188,7 +2287,9 @@ impl ShellState {
                 ));
             }
         }
-        let target = self.preview_target(&project_id, task_id.as_deref()).await?;
+        let target = self
+            .preview_target_for(&project_id, task_id.as_deref(), url.as_deref())
+            .await?;
         self.preview_server
             .open(&project_id, task_id.as_deref(), &target)
             .await
@@ -2199,8 +2300,11 @@ impl ShellState {
         &self,
         project_id: String,
         task_id: Option<String>,
+        url: Option<String>,
     ) -> Result<String, BridgeError> {
-        let wrapper = self.annotation_wrapper_url(project_id, task_id).await?;
+        let wrapper = self
+            .annotation_wrapper_url(project_id, task_id, url)
+            .await?;
         let address = wrapper.clone();
         open_in_browser(wrapper).await.map_err(|error| {
             BridgeError::new(
@@ -2227,7 +2331,20 @@ impl ShellState {
                 ));
             }
         }
-        let target = self.preview_target(&project_id, Some(&task_id)).await?;
+        let requested = shep_core::projects::parse_preview_url(&batch.page_url)
+            .ok_or_else(|| BridgeError::new("preview", "Invalid preview annotation URL."))?;
+        let requested_origin = requested.origin();
+        let target = self
+            .preview_targets(&project_id, Some(&task_id))
+            .await?
+            .into_iter()
+            .find(|target| target.origin() == requested_origin)
+            .ok_or_else(|| {
+                BridgeError::new(
+                    "preview",
+                    "This preview annotation origin is not configured for the project.",
+                )
+            })?;
         let attachment_root = self.task_attachment_directory(&task_id);
         let origin = target.origin().ascii_serialization();
         validate_batch(
@@ -5033,14 +5150,29 @@ pub mod commands {
     }
 
     #[tauri::command]
+    pub async fn discover_preview_urls(
+        state: State<'_, ShellState>,
+        project_id: String,
+    ) -> Result<Vec<String>, BridgeError> {
+        #[cfg(unix)]
+        return state.inner().discover_preview_urls(project_id).await;
+        #[cfg(not(unix))]
+        {
+            let _ = (state, project_id);
+            Ok(Vec::new())
+        }
+    }
+
+    #[tauri::command]
     pub async fn open_project_preview(
         state: State<'_, ShellState>,
         project_id: String,
         task_id: Option<String>,
+        url: Option<String>,
     ) -> Result<(), BridgeError> {
         state
             .inner()
-            .open_project_preview(project_id, task_id)
+            .open_project_preview(project_id, task_id, url)
             .await
     }
 
@@ -5073,10 +5205,11 @@ pub mod commands {
         state: State<'_, ShellState>,
         project_id: String,
         task_id: Option<String>,
+        url: Option<String>,
     ) -> Result<String, BridgeError> {
         state
             .inner()
-            .open_project_annotation_wrapper(project_id, task_id)
+            .open_project_annotation_wrapper(project_id, task_id, url)
             .await
     }
 
@@ -10324,7 +10457,7 @@ mod tests {
         );
         assert!(
             reopened
-                .open_project_preview(project_id, None)
+                .open_project_preview(project_id, None, None)
                 .await
                 .is_err()
         );
@@ -10344,7 +10477,7 @@ mod tests {
             .set_project_preview_url(project.id.clone(), "http://localhost:3000/demo".into())
             .await?;
         let wrapper = state
-            .annotation_wrapper_url(project.id.clone(), None)
+            .annotation_wrapper_url(project.id.clone(), None, None)
             .await?;
         assert_eq!(wrapper.host_str(), Some("127.0.0.1"));
         assert!(wrapper.path().starts_with("/preview/"));
@@ -10356,7 +10489,7 @@ mod tests {
         assert!(tokio::net::TcpStream::connect(&address).await.is_ok());
         assert_eq!(
             state
-                .annotation_wrapper_url(project.id.clone(), None)
+                .annotation_wrapper_url(project.id.clone(), None, None)
                 .await?,
             wrapper
         );
@@ -10365,7 +10498,7 @@ mod tests {
             .await?;
         assert_ne!(
             state
-                .annotation_wrapper_url(project.id.clone(), None)
+                .annotation_wrapper_url(project.id.clone(), None, None)
                 .await?,
             wrapper
         );
@@ -10388,6 +10521,58 @@ mod tests {
                 "the annotation wrapper must not serve after quit"
             );
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn multiple_preview_urls_preserve_the_legacy_url_and_authorize_only_saved_targets()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let data = TestDirectory::new()?;
+        let project = TestDirectory::new()?;
+        let project_path = project.path().canonicalize()?;
+        let primary = "http://localhost:3000/legacy";
+        let secondary = "http://[::1]:4321/page";
+        let config = serde_json::json!({
+            "version": 1,
+            "projects": { (project_path.to_str().ok_or("missing UTF-8 project path")?): {
+                "preview.urls": [secondary]
+            }},
+        });
+        let settings_path = data.path().join("settings.json");
+        std::fs::write(&settings_path, serde_json::to_vec(&config)?)?;
+        let preferences = Settings::new(settings_path);
+        preferences.reload().await;
+        let state = ShellState::load(
+            data.path(),
+            Box::new(ScriptedHarnessFactory),
+            TerminalHost::new(preferences),
+        )
+        .await?;
+        let projects = state
+            .add_project(project_path.display().to_string())
+            .await?;
+        let project_id = &projects.projects.first().ok_or("missing project")?.id;
+        state
+            .set_project_preview_url(project_id.clone(), primary.into())
+            .await?;
+        let targets = state.preview_targets(project_id, None).await?;
+        assert_eq!(
+            targets.iter().map(tauri::Url::as_str).collect::<Vec<_>>(),
+            [primary, secondary]
+        );
+        assert_eq!(
+            state
+                .preview_target_for(project_id, None, Some(secondary))
+                .await?
+                .as_str(),
+            secondary
+        );
+        assert!(
+            state
+                .preview_target_for(project_id, None, Some("http://localhost:9090/"))
+                .await
+                .is_err()
+        );
         Ok(())
     }
 }

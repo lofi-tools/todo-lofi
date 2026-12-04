@@ -1,6 +1,6 @@
-import { For, Show, createEffect, createSignal, on, onCleanup } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from 'solid-js'
 
-import { openProjectAnnotationWrapper, openProjectPreview, startPreviewServers, type AttachmentLimit, type PreviewService } from './bridge'
+import { discoverPreviewUrls, openProjectAnnotationWrapper, openProjectPreview, startPreviewServers, type AttachmentLimit, type PreviewService } from './bridge'
 import { reportError } from './diagnostics'
 import { plainTextInput } from './textInput'
 
@@ -9,6 +9,9 @@ interface PreviewPaneProps {
   taskId?: string
   taskHasWorktree: boolean
   url?: string | null
+  additionalUrls: string[]
+  canSaveUrls: boolean
+  onSaveUrls: (urls: string[]) => Promise<void>
   servers: PreviewService[]
   shown: boolean
   canAddToPrompt: boolean
@@ -24,14 +27,31 @@ export function PreviewPane(props: PreviewPaneProps) {
   const [starting, setStarting] = createSignal(false)
   const [startError, setStartError] = createSignal('')
   const [attempt, setAttempt] = createSignal(0)
+  const [activeUrl, setActiveUrl] = createSignal<string>()
+  const tabPrefix = createUniqueId()
+  const urls = createMemo(() => [...new Set([runtimeUrl(), ...props.additionalUrls].flatMap((url) => {
+    if (!url) return []
+    try {
+      const address = new URL(url)
+      const loopback = address.hostname === 'localhost' || address.hostname === '[::1]' ||
+        /^127(?:\.\d{1,3}){3}$/.test(address.hostname)
+      return loopback && ['http:', 'https:'].includes(address.protocol) && !address.username && !address.password
+        ? [address.href] : []
+    } catch { return [] }
+  }))])
+  const selectedUrl = () => {
+    const selected = activeUrl()
+    return selected && urls().includes(selected) ? selected : urls()[0]
+  }
+  const configured = () => !!props.url || props.additionalUrls.length > 0
   let generation = 0
   onCleanup(() => { generation += 1 })
   createEffect(() => { if (props.shown) setOpened(true) })
-  createEffect(on(() => [props.shown, props.projectId, props.taskId, props.taskHasWorktree, props.url, JSON.stringify(props.servers), attempt()] as const, ([shown, projectId, taskId, hasWorktree, url]) => {
+  createEffect(on(() => [props.shown, props.projectId, props.taskId, props.taskHasWorktree, props.url, props.additionalUrls.join('\n'), JSON.stringify(props.servers), attempt()] as const, ([shown, projectId, taskId, hasWorktree, url]) => {
     const current = ++generation
     if (!shown) return
     setStartError('')
-    if (!props.servers.length) {
+    if (!props.servers.length || !configured()) {
       setRuntimeUrl(url?.includes('${PORT}') ? undefined : url ?? undefined)
       if (url?.includes('${PORT}')) setStartError('Add a preview server with port variable PORT to use this URL.')
       setStarting(false)
@@ -50,20 +70,114 @@ export function PreviewPane(props: PreviewPaneProps) {
   return (
     <Show when={opened() || props.shown}>
       <div class="preview-pane__view" hidden={!props.shown}>
-        <Show when={!starting()} fallback={<p class="empty" role="status">Starting preview servers…</p>}>
-        <Show when={!startError()} fallback={<div class="terminal-pane__bar"><p class="entry__notice--error" role="alert">{startError()}</p><button type="button" onClick={props.onShowTerminals}>View terminals</button><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>}>
-        <Show when={runtimeUrl()} keyed fallback={
-          <div class="terminal-pane__bar preview-pane__bar">
-            <p class="empty">Set a preview URL for this project.</p>
-            <button type="button" onClick={props.onProjectSettings}>Project settings</button>
-          </div>
+        <Show when={starting()}><p class="empty" role="status">Starting preview servers…</p></Show>
+        <Show when={startError()}>{(message) => <div class="terminal-pane__bar preview-pane__bar">
+          <p class="entry__notice--error" role="alert">{message()}</p>
+          <button type="button" onClick={props.onShowTerminals}>View terminals</button>
+          <button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+        </div>}</Show>
+        <Show when={urls().length} fallback={
+          <Show when={!configured()}><PreviewSuggestions {...props} enabled={props.shown} /></Show>
         }>
-          {(url) => <ProjectPreview {...props} url={url} />}
-        </Show>
-        </Show>
+          <Show when={urls().length > 1}>
+            <div class="preview-pane__tabs" role="tablist" aria-label="Preview URLs" onKeyDown={(event) => {
+              const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+              if (!keys.includes(event.key) || event.altKey || event.metaKey || event.ctrlKey) return
+              const tabs = Array.from(event.currentTarget.querySelectorAll('button'))
+              const index = tabs.findIndex((tab) => tab === event.target)
+              if (index < 0) return
+              event.preventDefault()
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+              tabs[next]?.click()
+              tabs[next]?.focus()
+            }}>
+              <For each={urls()}>{(url, index) =>
+                <button type="button" class="project-action preview-pane__tab" role="tab"
+                  id={`${tabPrefix}-tab-${index()}`} aria-controls={`${tabPrefix}-panel-${index()}`}
+                  aria-selected={selectedUrl() === url} tabIndex={selectedUrl() === url ? 0 : -1}
+                  title={url} onClick={() => setActiveUrl(url)}>
+                  {url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                </button>
+              }</For>
+            </div>
+          </Show>
+          <For each={urls()}>{(url, index) =>
+            <div class="preview-pane__page" hidden={selectedUrl() !== url}
+              role={urls().length > 1 ? 'tabpanel' : undefined} id={`${tabPrefix}-panel-${index()}`}
+              aria-labelledby={urls().length > 1 ? `${tabPrefix}-tab-${index()}` : undefined}>
+              <ProjectPreview {...props} url={url} shown={props.shown && selectedUrl() === url} />
+            </div>
+          }</For>
         </Show>
       </div>
     </Show>
+  )
+}
+
+function PreviewSuggestions(props: Pick<PreviewPaneProps, 'projectId' | 'canSaveUrls' | 'onSaveUrls' | 'onProjectSettings'> & { enabled: boolean }) {
+  const [suggestions, setSuggestions] = createSignal<string[]>([])
+  const [selected, setSelected] = createSignal(new Set<string>())
+  const [error, setError] = createSignal('')
+  const [saving, setSaving] = createSignal(false)
+  const [checked, setChecked] = createSignal(false)
+  createEffect(() => {
+    if (!props.enabled) return
+    let active = true
+    let timer: number | undefined
+    const discover = async () => {
+      try {
+        const urls = await discoverPreviewUrls(props.projectId)
+        if (!active) return
+        setSuggestions(urls)
+        setError('')
+      } catch (failure) {
+        if (active) {
+          setSuggestions([])
+          setError(failure instanceof Error ? failure.message : String((failure as { message?: string })?.message ?? failure))
+        }
+      } finally {
+        if (active) {
+          setChecked(true)
+          timer = window.setTimeout(() => void discover(), 5000)
+        }
+      }
+    }
+    void discover()
+    onCleanup(() => { active = false; window.clearTimeout(timer) })
+  })
+  const chosen = () => suggestions().filter((url) => selected().has(url))
+  async function save() {
+    setSaving(true)
+    try {
+      await props.onSaveUrls(chosen())
+    } catch (failure) {
+      reportError('save_preview_urls', failure)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div class="preview-pane__suggestions">
+      <p class="empty">Set a preview URL for this project.</p>
+      <button class="project-action" type="button" onClick={props.onProjectSettings}>Project settings</button>
+      <Show when={error()}>{(message) => <p role="status">{message()}</p>}</Show>
+      <Show when={suggestions().length} fallback={<Show when={props.enabled && !checked()}><p role="status">Looking for servers in project terminals…</p></Show>}>
+        <fieldset disabled={saving() || !props.canSaveUrls}>
+          <legend>Servers running in project terminals</legend>
+          <For each={suggestions()}>{(url) => <label>
+            <input type="checkbox" checked={selected().has(url)} onChange={(event) => {
+              const next = new Set(selected())
+              if (event.currentTarget.checked) next.add(url)
+              else next.delete(url)
+              setSelected(next)
+            }} />
+            {url}
+          </label>}</For>
+          <button class="project-action" type="button" disabled={!chosen().length} onClick={() => void save()}>Use selected URLs</button>
+        </fieldset>
+      </Show>
+    </div>
   )
 }
 
@@ -198,7 +312,7 @@ function ProjectPreview(props: PreviewPaneProps & { url: string }) {
   async function open() {
     setOpening(true)
     try {
-      await openProjectPreview(props.projectId, props.taskId)
+      await openProjectPreview(props.projectId, props.taskId, props.url)
     } catch (failure) {
       reportError('open_project_preview', failure)
     } finally {
@@ -209,7 +323,7 @@ function ProjectPreview(props: PreviewPaneProps & { url: string }) {
   async function openWrapper() {
     setOpeningWrapper(true)
     try {
-      await openProjectAnnotationWrapper(props.projectId, props.taskId ?? null)
+      await openProjectAnnotationWrapper(props.projectId, props.taskId ?? null, props.url)
     } catch (failure) {
       reportError('open_project_annotation_wrapper', failure)
     } finally {

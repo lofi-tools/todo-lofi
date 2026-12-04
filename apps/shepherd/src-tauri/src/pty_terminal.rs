@@ -657,6 +657,96 @@ fn terminal_processes() -> Vec<libc::pid_t> {
     }
 }
 
+#[cfg(unix)]
+pub(crate) async fn listening_urls(
+    sessions: &std::collections::BTreeSet<libc::pid_t>,
+) -> std::io::Result<Vec<String>> {
+    if sessions.is_empty() {
+        return Ok(Vec::new());
+    }
+    #[cfg(target_os = "linux")]
+    let (program, arguments) = ("ss", &["-H", "-ltnp"][..]);
+    #[cfg(not(target_os = "linux"))]
+    let (program, arguments) = (
+        "/usr/sbin/lsof",
+        &["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"][..],
+    );
+    let output = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::process::Command::new(program)
+            .args(arguments)
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await??;
+    if !output.status.success() {
+        #[cfg(not(target_os = "linux"))]
+        if output.status.code() == Some(1) && output.stdout.is_empty() && output.stderr.is_empty() {
+            return Ok(Vec::new());
+        }
+        return Err(std::io::Error::other(format!(
+            "{program} could not list listening sockets"
+        )));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let owns_process =
+        |pid: libc::pid_t| pid > 0 && sessions.contains(&unsafe { libc::getsid(pid) });
+    let mut urls = std::collections::BTreeSet::new();
+    #[cfg(target_os = "linux")]
+    for line in text.lines() {
+        let Some(address) = line.split_whitespace().nth(3) else {
+            continue;
+        };
+        if line
+            .split("pid=")
+            .skip(1)
+            .filter_map(|process| {
+                process
+                    .split(|character: char| !character.is_ascii_digit())
+                    .next()?
+                    .parse()
+                    .ok()
+            })
+            .any(owns_process)
+        {
+            urls.extend(loopback_listener_url(address));
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut owned = false;
+        for field in text.lines() {
+            if let Some(pid) = field.strip_prefix('p') {
+                owned = pid.parse().is_ok_and(owns_process);
+            } else if owned && let Some(address) = field.strip_prefix('n') {
+                urls.extend(loopback_listener_url(address));
+            }
+        }
+    }
+    Ok(urls.into_iter().collect())
+}
+
+#[cfg(unix)]
+fn loopback_listener_url(address: &str) -> Option<String> {
+    let (host, port) = address.rsplit_once(':')?;
+    let port: u16 = port.parse().ok().filter(|port| *port > 0)?;
+    let host = match host {
+        "*" => "localhost".into(),
+        "0.0.0.0" => "127.0.0.1".into(),
+        "[::]" | "::" => "[::1]".into(),
+        host => match host
+            .trim_matches(['[', ']'])
+            .parse::<std::net::IpAddr>()
+            .ok()?
+        {
+            std::net::IpAddr::V4(ip) if ip.is_loopback() => ip.to_string(),
+            std::net::IpAddr::V6(ip) if ip.is_loopback() => format!("[{ip}]"),
+            _ => return None,
+        },
+    };
+    Some(format!("http://{host}:{port}/"))
+}
+
 impl Session {
     #[cfg(unix)]
     fn process_groups(&self, processes: &[libc::pid_t]) -> Vec<TerminalProcessGroup> {
@@ -799,6 +889,23 @@ impl Default for PtyTerminals {
 impl PtyTerminals {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn live_session_ids(
+        &self,
+        terminal_ids: &[TerminalId],
+    ) -> Result<std::collections::BTreeSet<libc::pid_t>, TerminalError> {
+        let sessions = self
+            .sessions
+            .lock()
+            .map_err(|error| TerminalError::Backend(error.to_string()))?;
+        Ok(terminal_ids
+            .iter()
+            .filter_map(|id| sessions.live.get(id.as_str()))
+            .filter(|session| !session.closing)
+            .filter_map(|session| session.session_id)
+            .collect())
     }
 
     fn size(columns: u16, rows: u16) -> PtySize {
@@ -2567,6 +2674,61 @@ mod tests {
 
         assert!(output.contains("hello"), "output was {output:?}");
         assert_eq!(exit_code, Some(Some(0)));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn preview_discovery_only_lists_listeners_in_the_selected_terminal_session()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let unrelated = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+        let unrelated_address = unrelated.local_addr()?;
+        let mut engine = PtyTerminals::new();
+        let (sender, mut receiver) = mpsc::channel(8);
+        let terminal_id = engine.spawn(
+            TerminalSpec {
+                id: TerminalId::new("preview-discovery"),
+                columns: 80,
+                rows: 24,
+                cwd: std::env::temp_dir(),
+                command: "/bin/sh".into(),
+                args: vec![
+                    "-c".into(),
+                    r#"python3 -u -c 'import socket, time
+with socket.create_server(("127.0.0.1", 0)) as server:
+    print(server.getsockname()[1], flush=True)
+    time.sleep(15)' & wait"#
+                        .into(),
+                ],
+                environment: BTreeMap::new(),
+            },
+            sender,
+        )?;
+        let port = tokio::time::timeout(Duration::from_secs(8), async {
+            let mut output = String::new();
+            while let Some(event) = receiver.recv().await {
+                if let TerminalEvent::Output(bytes) = event {
+                    output.push_str(&String::from_utf8_lossy(&bytes));
+                    if let Some(line) = output.lines().next().filter(|_| output.contains('\n')) {
+                        return line.trim().parse::<u16>().ok();
+                    }
+                }
+            }
+            None
+        })
+        .await?
+        .ok_or("the terminal did not report its listening port")?;
+        let sessions = engine.live_session_ids(std::slice::from_ref(&terminal_id))?;
+        let urls = listening_urls(&sessions).await?;
+        assert!(
+            urls.contains(&format!("http://127.0.0.1:{port}/")),
+            "{urls:?}"
+        );
+        assert!(
+            !urls.contains(&format!("http://{unrelated_address}/")),
+            "{urls:?}"
+        );
+        engine.close(&terminal_id)?;
+        Ok(())
     }
 
     #[tokio::test]
