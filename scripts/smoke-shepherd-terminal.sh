@@ -183,6 +183,8 @@ git -C "$fixture/project" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
   commit --quiet --allow-empty -m "Seed disposable repository"
 
 export SHEPHERD_DEV_DATA_DIR="$fixture/data"
+mkdir "$SHEPHERD_DEV_DATA_DIR"
+printf '%s\n' '{"version":1,"app":{"onboarding.completed":true}}' > "$SHEPHERD_DEV_DATA_DIR/settings.json"
 export SHEPHERD_DEV_PROJECT_ROOT="$fixture"
 export SHEPHERD_DESKTOP_SMOKE_PROJECT="$fixture/project"
 export SHEPHERD_DESKTOP_SMOKE_FISH=0

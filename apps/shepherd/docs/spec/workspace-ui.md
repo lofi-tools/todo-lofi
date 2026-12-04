@@ -59,6 +59,8 @@ current layout and give future changes a point of comparison.
   Start with the inspector closed. **Review** or **Files** opens it on that
   tab. **Toggle inspector** closes it or reopens the last selected right tab.
   The middle pane expands into the space when the inspector closes.
+  Right-align the inspector icons in the window header so opening, closing
+  or resizing the inspector leaves the icons in place.
   Give each icon an accessible name and tooltip. Use Left and Right to switch
   between available tabs. Disable **Review** when the current task has no
   changes to review. If Review is selected and its changes disappear, show

@@ -3782,6 +3782,9 @@ test('shares worktree status with Files and stops watching unused roots', async 
   await expect(files.getByRole('img')).toHaveCount(0)
   await expect(files.getByRole('button', { name: 'added.rs' })).toBeVisible()
   await page.getByRole('tab', { name: 'Terminals' }).click()
+  await expect(files).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle inspector' }).click()
+  await expect(files).toBeHidden()
   await expect.poll(unwatched).not.toContain('file-watch-1')
 })
 
@@ -4590,6 +4593,7 @@ for (const { name, platform, route, writes } of [
   test(`routes printable Alt input in ${name}`, async ({ page }) => {
     await page.addInitScript((value) => Object.defineProperty(navigator, 'platform', { value }), platform)
     await page.goto(route)
+    await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
     await expect(page.getByLabel('Terminal output')).toHaveText('BB')
     const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
     await input.focus()
@@ -4836,6 +4840,7 @@ test('keeps a selection while new output leaves the selected scrollback unchange
 
 test('double-click selects a word across soft wraps and stops at a hard break', async ({ page }) => {
   await page.goto('/?wrapped-word-selection')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByLabel('Terminal output')).toHaveText(/^a界bc\nde$/)
   const canvas = page.locator('.terminal-view__canvas')
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
@@ -4900,6 +4905,7 @@ for (const mac of process.platform === 'darwin' ? [true, false] : [false]) {
 
 test('ends a partial bracketed paste before sending the next key', async ({ page }) => {
   await page.goto('/?interrupted-terminal-paste')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   await expect(page.getByText('BB', { exact: true })).toBeAttached()
 
@@ -6716,6 +6722,7 @@ test('keeps concurrently added panes while retrying a terminal open', async ({ p
 for (const duringSave of [false, true]) {
   test(`drops a short-lived shell ${duringSave ? 'while opening its pane' : 'before start returns'}`, async ({ page }) => {
     await page.goto(duringSave ? '/?early-terminal-exit&exit-during-terminal-layout-save' : '/?early-terminal-exit')
+    await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
     const create = page.getByRole('button', { name: 'New terminal' })
     await create.click()
     if (!duringSave) {
@@ -6932,6 +6939,7 @@ test('shares a task terminal from its header menu', async ({ page }) => {
 
 test('streams read-only Codex command output beside a live shell', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const shared = page.getByRole('region', { name: 'Terminal 1' }).getByRole('textbox')
   const commands = page.getByRole('region', { name: 'Codex command terminals' })
   const output = commands.getByLabel('Command output')
@@ -6971,7 +6979,7 @@ test('streams read-only Codex command output beside a live shell', async ({ page
   await page.getByRole('button', { name: /Other task/ }).click()
   await expect(commands).toHaveCount(0)
   await expect(shared).toBeVisible()
-  await page.getByRole('button', { name: /Ship it/ }).click()
+  await page.getByRole('button', { name: 'Ship it', exact: true }).click()
   await expect(output).toHaveText('On branch main clean')
 })
 
@@ -7014,6 +7022,7 @@ test('shows an interactive ACP terminal only for its owning task', async ({ page
 
 test('forwards browser IME commits once and discards cancelled preedit', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByLabel('Terminal output')).toHaveText('BB')
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   await input.focus()
@@ -7345,28 +7354,43 @@ test('opens and closes the optional inspector without switching the main pane', 
   const inspector = page.getByRole('complementary', { name: 'Inspector', exact: true })
   const divider = page.getByRole('separator', { name: 'Resize inspector' })
   const toggle = page.getByRole('button', { name: 'Toggle inspector' })
+  const review = page.getByRole('tab', { name: 'Review', exact: true })
   const files = page.getByRole('tab', { name: 'Files', exact: true })
   const terminals = page.getByRole('tab', { name: 'Terminals', exact: true })
+  const headerPositions = () => Promise.all([review, files, toggle].map((icon) => icon.boundingBox()))
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(inspector).toBeHidden()
   await expect(divider).toBeHidden()
   await terminals.click()
   const terminalPanel = page.getByRole('tabpanel', { name: 'Terminals', exact: true })
   const full = await terminalPanel.boundingBox()
+  const inspectorClosedPositions = await headerPositions()
+  expect(inspectorClosedPositions.every((position) => position !== null)).toBe(true)
   await files.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(inspector.getByRole('tabpanel', { name: 'Files' })).toBeVisible()
   await expect(divider).toBeVisible()
+  expect(await headerPositions()).toEqual(inspectorClosedPositions)
+  await divider.press('ArrowLeft')
+  await expect(divider).toHaveAttribute('aria-valuenow', '392')
+  expect(await headerPositions()).toEqual(inspectorClosedPositions)
   const split = await terminalPanel.boundingBox()
   expect(split?.width ?? 0).toBeLessThan(full?.width ?? 0)
 
   await toggle.click()
   await expect(inspector).toBeHidden()
+  expect(await headerPositions()).toEqual(inspectorClosedPositions)
   await expect(terminals).toHaveAttribute('aria-selected', 'true')
   expect(await terminalPanel.boundingBox()).toEqual(full)
   await toggle.press('Enter')
   await expect(inspector.getByRole('tabpanel', { name: 'Files' })).toBeVisible()
   await expect(terminalPanel).toBeVisible()
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(inspector).toBeHidden()
+  await expect(terminalPanel).toBeVisible()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(inspector).toBeVisible()
+  expect(await headerPositions()).toEqual(inspectorClosedPositions)
 })
 
 test('saves Quad and Single layouts while keeping the terminal instances', async ({ page }) => {

@@ -262,11 +262,15 @@ async function exerciseWideCopy(terminalId: string, input: HTMLTextAreaElement) 
 
 async function exerciseComposition(terminalId: string, input: HTMLTextAreaElement) {
   const promptRow = 6
+  const canvas = await waitFor('terminal canvas positioned for composition', () => {
+    const element = input.parentElement?.querySelector('canvas')
+    return element?.style.top && element
+  })
   await bridge.terminalWrite(terminalId, `index=0; while [ "$index" -lt 100 ]; do printf 'history %s\\n' "$index"; index=$((index + 1)); done; printf '\\033[${promptRow};8HS4_%s> ' IME_READY; IFS= read -r composed; printf '\\nS4_%s:%s\\n' IME "$composed"\r`)
   const ready = () => terminalOutput().includes('S4_IME_READY')
-  const promptTop = 8 + (promptRow - 1) * 17
+  const promptTop = parseFloat(canvas.style.top) + (promptRow - 1) * 17
   await waitFor('composition prompt at a displaced cursor', () => ready() &&
-    parseFloat(input.style.top) === promptTop && parseFloat(input.style.left) > 8)
+    parseFloat(input.style.top) === promptTop && parseFloat(input.style.left) > parseFloat(canvas.style.left))
   const { top, left } = input.style
   await bridge.terminalScroll(terminalId, 40)
   await waitFor('scrollback away from the composition prompt', () => !ready() && input.style.top !== top)
@@ -575,7 +579,13 @@ async function exerciseIdleCanvasMove(terminal: bridge.TerminalSnapshot) {
 }
 
 async function exerciseInspectorResize(terminal: bridge.TerminalSnapshot) {
+  const inspectorIcons = () => Array.from(document.querySelectorAll('.shell__header-inspector button'))
+    .map((icon) => icon.getBoundingClientRect().x)
+  const closedPositions = inspectorIcons()
   await openInspectorTab('files')
+  if (closedPositions.length !== 3 || inspectorIcons().some((position, index) => position !== closedPositions[index])) {
+    throw new Error('The inspector icons shifted when the right pane opened')
+  }
   const divider = await waitFor('inspector resize control', () =>
     document.querySelector<HTMLElement>('[aria-label="Resize inspector"]'))
   function fittedColumns() {
@@ -596,6 +606,9 @@ async function exerciseInspectorResize(terminal: bridge.TerminalSnapshot) {
   const inspectorWidth = Number(divider.getAttribute('aria-valuenow'))
   press(divider, 'ArrowLeft')
   await waitFor('wider inspector', () => Number(divider.getAttribute('aria-valuenow')) > inspectorWidth)
+  if (inspectorIcons().some((position, index) => position !== closedPositions[index])) {
+    throw new Error('The inspector icons shifted when the right pane resized')
+  }
   const narrowerFit = await waitFor('terminal frame fitted to the narrower middle pane', () => {
     const columns = fittedColumns()
     return columns && columns < initialFit && columns
@@ -609,6 +622,10 @@ async function exerciseInspectorResize(terminal: bridge.TerminalSnapshot) {
     Number(divider.getAttribute('aria-valuenow')) === inspectorWidth && fittedColumns() === initialFit)
   const restoredColumns = await ptyColumns(terminal.id, terminal.title, 'INSPECTOR_RESTORED')
   if (restoredColumns !== initialColumns) throw new Error('The PTY did not restore its original width')
+  ;(await enabledButton('Toggle inspector')).click()
+  if (!divider.hidden || inspectorIcons().some((position, index) => position !== closedPositions[index])) {
+    throw new Error('The inspector resize control or icons did not return to the closed layout')
+  }
 }
 
 async function exerciseSplit(projectId: string, terminalId: string, title: string) {
@@ -734,7 +751,7 @@ async function exerciseProjectSwitch(project: bridge.ProjectSnapshot, terminal: 
   secondRow.click()
   await waitFor('other project without the shared terminal', () =>
     secondRow.getAttribute('aria-current') === 'true' && !terminalPane(terminal.title))
-  await openInspectorTab('review')
+  await openInspectorTab('files')
   await bridge.terminalWrite(terminal.id, "printf 'S4_%s:%s\\n' PROJECT_AFTER \"$project_marker\"\r")
 
   const originalRow = await enabledButton(project.name)
@@ -745,9 +762,9 @@ async function exerciseProjectSwitch(project: bridge.ProjectSnapshot, terminal: 
       && terminalOutput(pane).includes('S4_PROJECT_AFTER:preserved')
   })
   secondRow.click()
-  await waitFor('Review still selected for the other project', () =>
+  await waitFor('Files still selected for the other project', () =>
     secondRow.getAttribute('aria-current') === 'true'
-      && document.querySelector('#inspector-tab-review[aria-selected="true"]'))
+      && document.querySelector('#inspector-tab-files[aria-selected="true"]'))
   originalRow.click()
   await waitFor('Terminals still selected for the original project', () =>
     originalRow.getAttribute('aria-current') === 'true'
@@ -1218,6 +1235,9 @@ async function smoke() {
   start.click()
   ;(await enabledButton('Both')).click()
   const input = await waitFor('terminal input', () => document.querySelector<HTMLTextAreaElement>('.terminal-view__input'))
+  const { terminals: [terminal] } = await bridge.terminalList(project.id)
+  if (!terminal) throw new Error('The fixture terminal was not started')
+  if (windowChecks) await exerciseInspectorResize(terminal)
   const mac = navigator.platform.startsWith('Mac')
   const paletteBinding = mac ? 'Meta+K' : 'Control+Shift+K'
   await waitFor('platform command binding', () => button('Command palette')?.getAttribute('aria-keyshortcuts') === paletteBinding)
@@ -1237,21 +1257,22 @@ async function smoke() {
   recorder.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true, cancelable: true }))
   ;(await enabledButton('Save shortcut')).click()
   await waitFor('updated command binding', () => button('Command palette')?.getAttribute('aria-keyshortcuts') === 'F9')
-  ;(await enabledButton('Projects')).click()
-  const limit = await waitFor('project attachment limit', () =>
-    document.querySelector<HTMLInputElement>('.settings input[type="number"]:enabled'))
+  const workspaceSettings = await waitFor('Workspace settings', () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.settings__nav button:enabled'))
+      .find((entry) => entry.textContent?.trim() === 'Workspace'))
+  workspaceSettings.click()
+  const limit = await waitFor('workspace attachment limit', () =>
+    Array.from(document.querySelectorAll<HTMLInputElement>('.settings input[type="number"]:enabled'))
+      .find((field) => field.labels?.[0]?.textContent?.trim() === 'Attachment limit (bytes)'))
   limit.value = '20000'
   limit.dispatchEvent(new InputEvent('input', { bubbles: true }))
-  ;(await enabledButton('Save attachment limit (bytes)')).click()
-  await waitFor('updated project attachment limit', async () => (await bridge.attachmentLimit(project.id)).bytes === 20_000)
+  limit.form?.requestSubmit()
+  await waitFor('updated workspace attachment limit', async () => (await bridge.attachmentLimit(project.id)).bytes === 20_000)
   ;(await enabledButton('Settings')).click()
-  const { terminals: [terminal] } = await bridge.terminalList(project.id)
-  if (!terminal) throw new Error('The fixture terminal was not started')
   await exerciseAppearance(terminal.id)
   if (windowChecks) {
     await waitFor('terminal canvas frame', () => document.querySelector<HTMLCanvasElement>('.terminal-view__canvas')?.style.height)
     await exerciseIdleCanvasMove(terminal)
-    await exerciseInspectorResize(terminal)
     input.focus()
   }
   await bridge.terminalWrite(terminal.id, "pwd; printf '\nS4_%s\n' READY\r")
@@ -1303,7 +1324,7 @@ async function restore() {
   const project = projects.find((entry) => entry.path === __SHEPHERD_SMOKE_PROJECT__)
   if (!project) throw new Error('The fixture project was not restored')
   if ((await bridge.attachmentLimit(project.id)).bytes !== 20_000) {
-    throw new Error('The project attachment limit was not restored')
+    throw new Error('The workspace attachment limit was not restored')
   }
   const { terminals } = await bridge.terminalList(project.id)
   if (terminals.length) throw new Error('Terminals from the previous app run should be removed')
