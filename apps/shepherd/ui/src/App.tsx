@@ -676,7 +676,6 @@ export function App() {
       setMainView(tab)
       return
     }
-    if (mainView() === 'preview') setMainView('conversation')
     setRightTab(tab)
   }
 
@@ -2670,6 +2669,11 @@ export function App() {
       setPending(false)
     }
     if (!validated) throw new Error('The annotations were not validated.')
+    if (selectedProjectId() !== projectId || selectedTaskId() !== validated.taskId) {
+      throw new Error('The selected task changed. Add the annotations again from the intended task.')
+    }
+    recordCurrentScreen()
+    setMainView('conversation')
     appendPreviewAnnotations(validated)
   }
 
@@ -3318,7 +3322,7 @@ export function App() {
           </SettingsDraftContext.Provider>
         </Show>
 
-        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state} hidden={settingsOpen() || mainView() === 'terminals'}>
+        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state} hidden={settingsOpen() || mainView() !== 'conversation'}>
           <Show when={workspace()}>
             {(current) => (
               <header class="pane-header">
@@ -3749,7 +3753,7 @@ export function App() {
             {inspectorTabButtons(MAIN_TABS, mainView, () => mainView() === 'conversation' ? 'terminals' : mainView())}
           </div>
         </Show>
-        <div class="workspace-main-pane" ref={terminalPanel} hidden={settingsOpen() || mainView() !== 'terminals'}>
+        <div class="workspace-main-pane" ref={terminalPanel} hidden={settingsOpen() || mainView() === 'conversation'}>
           <InspectorPanel id="terminals" active={mainView()}>
             <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
               {(projectId) => <TerminalPane
@@ -3775,6 +3779,17 @@ export function App() {
               />}
             </Show>
           </InspectorPanel>
+          <InspectorPanel id="preview" active={mainView()}>
+            <Show when={selectedProjectId()} keyed fallback={<p class="empty">Select a project to preview.</p>}>
+              {(projectId) => <PreviewPane projectId={projectId} url={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.url'] ?? selectedProject()?.previewUrl}
+                taskId={workspace()?.task.id}
+                taskHasWorktree={!!workspace()?.task.worktreePath}
+                servers={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.servers'] ?? []}
+                shown={!settingsOpen() && mainView() === 'preview'} canAddToPrompt={canAddPreviewNote()}
+                attachmentLimit={attachmentLimit()}
+                onAddToPrompt={addPreviewNote} onProjectSettings={() => openProjectSettings(projectId)} onShowTerminals={() => setInspectorTab('terminals')} />}
+            </Show>
+          </InspectorPanel>
         </div>
         <Show when={!settingsOpen()}>
           <div class="shell__header-inspector" role="tablist" aria-label="Inspector tabs" ref={inspectorTabList}
@@ -3785,18 +3800,7 @@ export function App() {
         </Show>
         <aside class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
           <div class="inspector__pane">
-            <InspectorPanel id="preview" active={mainView()}>
-              <Show when={selectedProjectId()} keyed fallback={<p class="empty">Select a project to preview.</p>}>
-                {(projectId) => <PreviewPane projectId={projectId} url={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.url'] ?? selectedProject()?.previewUrl}
-                  taskId={workspace()?.task.id}
-                  taskHasWorktree={!!workspace()?.task.worktreePath}
-                  servers={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.servers'] ?? []}
-                  shown={!settingsOpen() && mainView() === 'preview'} canAddToPrompt={canAddPreviewNote()}
-                  attachmentLimit={attachmentLimit()}
-                  onAddToPrompt={addPreviewNote} onProjectSettings={() => openProjectSettings(projectId)} onShowTerminals={() => setInspectorTab('terminals')} />}
-              </Show>
-            </InspectorPanel>
-            <InspectorPanel id="review" active={mainView() === 'preview' ? 'preview' : inspectorTab()} lazy>
+            <InspectorPanel id="review" active={inspectorTab()} lazy>
               <Show when={workspace()?.task.id} keyed fallback={<p class="empty">Select a task to review.</p>}>
                 {(taskId) => <ReviewPane
                   task={workspace()!.task}
@@ -3814,7 +3818,7 @@ export function App() {
                 />}
               </Show>
             </InspectorPanel>
-            <InspectorPanel id="files" active={mainView() === 'preview' ? 'preview' : inspectorTab()} lazy>
+            <InspectorPanel id="files" active={inspectorTab()} lazy>
               <Show when={selectedProject()?.missing === false && selectedProjectId()} keyed
                 fallback={<p class="empty">Select an available project to browse its files.</p>}>
                 {(projectId) => {

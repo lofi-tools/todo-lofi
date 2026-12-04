@@ -2574,6 +2574,7 @@ test('cancels stale task searches and focuses an archived hit across projects', 
 
 test('keeps failed preview terminal output available read-only', async ({ page }) => {
   await page.goto('/?failed-preview-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const terminal = page.getByRole('region', { name: 'Preview: Web' })
   await expect(terminal.getByRole('textbox', { name: 'Terminal' })).toHaveAttribute('readonly', '')
   await expect(terminal).toContainText('Ended')
@@ -2870,15 +2871,17 @@ test('selects a preview element without activating it and adds an editable note 
     <button id="buy:now" style="color: rgb(255, 0, 0); background-color: rgb(250, 250, 250); font-size: 16px; padding: 8px;" onclick="this.textContent = 'Activated'">Buy now</button>
     <button id="cancel" style="color: rgb(0, 0, 255);">Cancel</button>` }))
   await page.goto('/')
+  const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true })
+  await prompt.fill('Review the checkout screen.')
   const preview = page.getByRole('tab', { name: 'Preview' })
   await preview.click()
+  await expect(page.getByRole('region', { name: 'Task chat' })).toBeHidden()
+  await expect(page.locator('.workspace-main-pane').getByRole('tabpanel', { name: 'Preview' })).toBeVisible()
   await page.getByRole('button', { name: 'Project settings', exact: true }).click()
   await page.getByRole('textbox', { name: 'Preview URL' }).fill(url)
   await page.getByRole('textbox', { name: 'Preview URL' }).press('Enter')
   await expect(page.getByText('Saved Preview URL for demo', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true })
-  await prompt.fill('Review the checkout screen.')
   const button = page.frameLocator('iframe[title="Project website"]').getByRole('button', { name: 'Buy now' })
   const cancel = page.frameLocator('iframe[title="Project website"]').getByRole('button', { name: 'Cancel' })
   const styleProperties = {
@@ -2920,11 +2923,7 @@ test('selects a preview element without activating it and adds an editable note 
   await note.fill('Make the secondary action quieter.')
   await page.getByRole('button', { name: 'Queue annotation' }).click()
   await page.getByRole('tab', { name: 'Files' }).click()
-  await preview.click()
   await expect(page.getByRole('list', { name: 'Queued annotations' })).toContainText('Increase the contrast')
-  await page.getByRole('button', { name: 'Add to prompt' }).click()
-  await expect(prompt).toBeFocused()
-  const text = await prompt.inputValue()
   const firstBounds = await button.evaluate((element) => {
     const { x, y, width, height } = element.getBoundingClientRect()
     return { x, y, width, height }
@@ -2935,6 +2934,9 @@ test('selects a preview element without activating it and adds an editable note 
   })
   const firstStyles = await readStyles(button)
   const cancelStyles = await readStyles(cancel)
+  await page.getByRole('button', { name: 'Add to prompt' }).click()
+  await expect(prompt).toBeFocused()
+  const text = await prompt.inputValue()
   const expected = [
     'Review the checkout screen.',
     '',
@@ -2963,9 +2965,11 @@ test('selects a preview element without activating it and adds an editable note 
     `Computed styles: ${formatStyles(cancelStyles)}`,
   ].join('\n')
   expect(text).toBe(expected)
+  await preview.click()
   await expect(page.getByRole('list', { name: 'Queued annotations' })).toHaveCount(0)
   await button.click()
   await expect(page.frameLocator('iframe[title="Project website"]').getByRole('button', { name: 'Activated' })).toBeVisible()
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
   await page.getByRole('button', { name: 'Send' }).click()
   await expect.poll(() => page.evaluate(() => window.__sentPrompts)).toEqual([{ taskId: 'task-1', text: expected }])
 })
@@ -2998,7 +3002,7 @@ test('adds a screenshot note with image coordinates when the page blocks framing
   const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true })
   await add.click()
   await expect(page.getByRole('alert')).toContainText('Could not save the screenshot.')
-  await expect(prompt).toHaveValue('')
+  await expect(page.getByRole('region', { name: 'Task chat' })).toBeHidden()
   await expect(page.getByRole('list', { name: 'Queued annotations' })).toContainText('Align the icon here.')
   await add.click()
   await expect(prompt).toBeFocused()

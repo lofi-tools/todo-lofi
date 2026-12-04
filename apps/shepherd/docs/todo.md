@@ -35,7 +35,7 @@ and login diagnostics are now implemented.
 - [x] Move the Terminals and Preview menus from the right-pane header to the
   middle section's header.
 - [x] Show Terminals in the main pane, replacing the conversation when selected.
-- [ ] Show Preview in the main pane, replacing the conversation when selected.
+- [x] Show Preview in the main pane, replacing the conversation when selected.
 - [ ] Add a Conversation icon button to the main-pane header that switches the
   main pane back to the conversation.
 - [ ] Make the right pane optional so it can be opened and closed.

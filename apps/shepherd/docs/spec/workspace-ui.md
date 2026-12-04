@@ -52,8 +52,8 @@ current layout and give future changes a point of comparison.
   predictions in Shepherd's own text fields, including the composer.
 - Keep the inspector on the right. Place **Terminals** and **Preview** in the
   middle section's header. Place **Review** and **Files** in the right header.
-  Open the conversation in the middle by default. Selecting **Terminals**
-  replaces the conversation with the terminal workspace.
+  Open the conversation in the middle by default. **Terminals** and
+  **Preview** each replace the conversation in the middle pane when selected.
   Give each icon an accessible name and tooltip. Use Left and Right to switch
   between available tabs. Disable **Review** when the current task has no
   changes to review. If Review is selected and its changes disappear, show
@@ -270,7 +270,7 @@ current layout and give future changes a point of comparison.
   **Annotate** pauses interaction with the page so a click selects an element.
   Write a note and queue it in Preview. **Add to prompt** validates the queued
   annotations, then appends them as one ordered review block in the active
-  composer and clears the queue. The block repeats each annotation's note as
+  composer, returns to the conversation and clears the queue. The block repeats each annotation's note as
   its instruction and includes the page, selector or screenshot, excerpt,
   bounds, computed styles and any source metadata. It tells the agent to locate
   and edit the front end and verify the result rather than only describe a plan.
