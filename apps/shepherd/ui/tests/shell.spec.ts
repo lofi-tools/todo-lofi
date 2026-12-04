@@ -1975,7 +1975,7 @@ test('searches app commands, explains unavailable actions, and switches workspac
   await expect(chat).toContainText('Current answer')
   await page.keyboard.press('Control+Shift+T')
   await expect(chat.getByLabel('Prompt')).toBeFocused()
-  await expect(chat.locator('.chat__title')).toHaveCount(0)
+  await expect(chat).not.toHaveAttribute('data-task-id', /./)
   await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await page.keyboard.press('Control+Shift+O')
   const taskPicker = page.getByRole('dialog', { name: 'Switch task' })
@@ -3647,6 +3647,62 @@ test('moves task actions and diagnostics into the header menu', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Delete task' })).toBeVisible()
 })
 
+test('reserves space around the transcript and stacks side controls in narrow panes', async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 800 })
+  await page.goto('/?branch-error&approval-fixture')
+  const chat = page.getByRole('region', { name: 'Task chat' })
+  const transcript = chat.getByRole('region', { name: 'Transcript' })
+  const left = chat.locator('.chat__side--left')
+  const right = chat.locator('.chat__side--right')
+  const controls = [
+    left.getByRole('button', { name: 'Branch creation failed. Retry' }),
+    left.getByRole('button', { name: 'Cancel turn' }),
+    right.getByRole('button', { name: /Context window/ }),
+    right.getByRole('button', { name: 'Task actions' }),
+  ]
+  await expect(transcript).toBeVisible()
+  await page.evaluate(() => window.__setTranscript('task-1', [
+    { id: 'note', sequence: 1, kind: { type: 'agentText', data: { text: 'Working on it' } } },
+    { id: 'usage', sequence: 2, kind: { type: 'usage', data: { used: 250_000, size: 1_000_000, cost: null } } },
+  ]))
+  await expect(chat.getByText('Ship it', { exact: true })).toHaveCount(0)
+  await expect(left).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(right).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const fade = await chat.evaluate((pane) => {
+    const style = getComputedStyle(pane, '::after')
+    return { background: style.backgroundImage, height: parseFloat(style.height), width: parseFloat(style.width),
+      paneWidth: pane.clientWidth, top: style.top, pointerEvents: style.pointerEvents }
+  })
+  expect(fade.background).toContain('linear-gradient')
+  const header = await page.getByRole('banner', { name: 'Workspace header' }).boundingBox()
+  expect(fade.height).toBeGreaterThanOrEqual(header?.height ?? 42)
+  expect(fade.height).toBeLessThan(1.5 * (header?.height ?? 42))
+  expect(fade.width).toBeCloseTo(fade.paneWidth, 0)
+  expect(fade.top).toBe('0px')
+  expect(fade.pointerEvents).toBe('none')
+
+  async function measure() {
+    const [body, retry, cancel, context, actions] = await Promise.all(
+      [transcript, ...controls].map((element) => element.boundingBox()),
+    )
+    if (!body || !retry || !cancel || !context || !actions) throw new Error('Conversation layout is unavailable')
+    for (const control of [retry, cancel]) expect(control.x + control.width).toBeLessThanOrEqual(body.x)
+    for (const control of [context, actions]) expect(control.x).toBeGreaterThanOrEqual(body.x + body.width)
+    return { retry, cancel, context, actions }
+  }
+  const wide = await measure()
+  expect(wide.retry.x + wide.retry.width).toBeLessThan(wide.cancel.x)
+  expect(wide.context.y).toBe(wide.actions.y)
+
+  await page.setViewportSize({ width: 800, height: 800 })
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
+  const narrow = await measure()
+  expect(narrow.cancel.y).toBeGreaterThanOrEqual(narrow.retry.y + narrow.retry.height)
+  expect(narrow.actions.y).toBeGreaterThanOrEqual(narrow.context.y + narrow.context.height)
+  await controls[3].click()
+  await expect(right.getByRole('menu', { name: 'Task actions' })).toBeVisible()
+})
+
 test('shows context usage in the header and compacts from its card', async ({ page }) => {
   await page.goto('/')
   const chat = page.getByRole('region', { name: 'Task chat' })
@@ -3690,14 +3746,14 @@ test('reports a failed task open and retries instead of staying on Opening task'
 
   await chat.getByRole('button', { name: 'Retry' }).click()
   await expect(chat.getByRole('alert')).toHaveCount(0)
-  await expect(chat.locator('.chat__title')).toHaveText('Second chat')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-second')
   await expect(page.getByRole('button', { name: /Second chat/ })).toHaveAttribute('aria-current', 'true')
 })
 
 test('shows the task branch and worktree below the composer and marks unread output', async ({ page }) => {
   await page.goto('/?two-tasks')
   const chat = page.getByRole('region', { name: 'Task chat' })
-  await expect(chat.locator('.chat__heading')).toHaveText('demo / Ship it')
+  await expect(chat.getByText('Ship it', { exact: true })).toHaveCount(0)
   const projectRow = page.locator('[data-project-id="project-1"] .project-row')
   await page.getByLabel('Prompt').focus()
   await expect(projectRow).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -3901,20 +3957,20 @@ test('updates the title and scopes files and Git status when switching projects'
 test('never pairs the files pane with another project’s task when a remembered Files tab is restored', async ({ page }) => {
   await page.goto('/?review-fixture')
   const files = page.getByRole('region', { name: 'Workspace files' })
-  const chatTitle = page.getByRole('region', { name: 'Task chat' }).locator('.chat__title')
+  const chat = page.getByRole('region', { name: 'Task chat' })
   const requests = () => page.evaluate(() => (window as unknown as {
     __fileRequests: Array<{ command: string; projectId: string; taskId: string | null; projectMatches: boolean }>
   }).__fileRequests)
 
   await page.getByRole('tab', { name: 'Files', exact: true }).click()
-  await expect(chatTitle).toHaveText('Ship it')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-1')
 
   await page.getByRole('button', { name: 'notes', exact: true }).click()
   await page.getByRole('tab', { name: 'Files', exact: true }).click()
 
   await page.getByRole('button', { name: 'demo', exact: true }).click()
   await page.getByRole('button', { name: /Ship it/ }).click()
-  await expect(chatTitle).toHaveText('Ship it')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-1')
 
   await page.evaluate(() => { (window as unknown as { __fileRequests: unknown[] }).__fileRequests.length = 0 })
 
@@ -5135,7 +5191,7 @@ test('opens the project picker, filters, and adds a project', async ({ page }) =
   await page.getByLabel('Prompt').fill('start')
   const chat = page.getByRole('region', { name: 'Task chat' })
   await expect(page.locator('.task')).toHaveCount(0)
-  await expect(chat.locator('.chat__title')).toHaveCount(0)
+  await expect(chat).not.toHaveAttribute('data-task-id', /./)
 })
 
 test('shows project icons, opens archive controls on hover, and composes in another project', async ({ page }) => {
@@ -5206,7 +5262,7 @@ test('shows project icons, opens archive controls on hover, and composes in anot
   await page.getByRole('button', { name: 'New chat in notes' }).click()
   await expect(directory).toHaveAttribute('aria-current', 'true')
   await expect(page.getByLabel('Prompt')).toBeFocused()
-  await expect(page.locator('.chat__title')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Task chat' })).not.toHaveAttribute('data-task-id', /./)
   await expect(page.locator('.task-list')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Old chat/ })).toHaveCount(0)
 })
@@ -6924,7 +6980,7 @@ test('shows the selected conversation when switching from Terminals or Preview',
   await expect(scoped.getByRole('textbox')).toBeVisible()
 
   await page.getByRole('button', { name: 'Other task', exact: true }).click()
-  await expect(chat.locator('.chat__title')).toHaveText('Other task')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-other')
   await expect(shared).toBeHidden()
   await terminals.click()
   await expect(scoped).toHaveCount(0)
@@ -6932,13 +6988,13 @@ test('shows the selected conversation when switching from Terminals or Preview',
 
   await page.getByRole('tab', { name: 'Preview', exact: true }).click()
   await page.getByRole('button', { name: 'Ship it', exact: true }).click()
-  await expect(chat.locator('.chat__title')).toHaveText('Ship it')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-1')
   await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeHidden()
   await page.getByRole('button', { name: 'Previous', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Other task', exact: true })).toHaveAttribute('aria-current', 'true')
   await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(chat.locator('.chat__title')).toHaveText('Ship it')
+  await expect(chat).toHaveAttribute('data-task-id', 'task-1')
   await terminals.click()
   await expect(scoped.getByRole('textbox')).toBeVisible()
   const subscriptions = await page.evaluate(() =>

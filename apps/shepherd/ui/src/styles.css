@@ -167,6 +167,7 @@ textarea {
 }
 
 .shell {
+  --shell-header-height: 42px;
   --rail-width: 52px;
   --rail-padding: 6px;
   --workspace-width: calc(100% - var(--rail-width));
@@ -182,7 +183,7 @@ textarea {
     [sidebar] var(--sidebar-track)
     [conversation] minmax(0, 1fr)
     [inspector] var(--inspector-track);
-  grid-template-rows: 42px minmax(0, 1fr) auto var(--status-height);
+  grid-template-rows: var(--shell-header-height) minmax(0, 1fr) auto var(--status-height);
   height: 100vh;
   padding-inline-end: 8px;
   overflow: hidden;
@@ -1051,11 +1052,42 @@ textarea {
 .chat {
   --conversation-content-width: 72ch;
 
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
+
+.chat__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspace-conversation:not(.workspace-conversation--preview) .chat:has(.chat__controls) {
+  --chat-right-min: clamp(36px, 10%, 80px);
+  --chat-left-min: var(--chat-right-min);
+
+  display: grid;
+  grid-template-columns:
+    minmax(var(--chat-left-min), 1fr)
+    min(calc(var(--conversation-content-width) + 32px), calc(100% - var(--chat-left-min) - var(--chat-right-min)))
+    minmax(var(--chat-right-min), 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.workspace-conversation:not(.workspace-conversation--preview) .chat:has(.chat__side--left > *) {
+  --chat-left-min: clamp(64px, 11%, 100px);
+}
+
+.chat__controls { display: contents; }
+.chat__controls ~ :is(.chat__body, .composer, .chat__workspace-details) { grid-column: 2; }
+.chat__controls ~ .chat__body { grid-row: 1; }
+.chat__controls ~ .composer { grid-row: 2; }
+.chat__controls ~ .chat__workspace-details { grid-row: 3; }
 
 .chat__terminal {
   display: flex;
@@ -1078,23 +1110,9 @@ textarea {
   overflow: auto;
 }
 
-.pane-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 0 16px;
-}
-
 .settings {
   min-width: 0;
   min-height: 0;
-}
-
-.pane-header h2,
-.settings__category h3 {
-  margin: 0;
-  font-size: inherit;
 }
 
 .settings__body {
@@ -1727,34 +1745,6 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   overflow-wrap: anywhere;
 }
 
-.chat__heading {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-
-.chat__project,
-.chat__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat__project,
-.chat__heading-separator {
-  color: var(--text-muted);
-}
-
-.chat__project {
-  max-width: 40%;
-}
-
-.chat__title {
-  font-weight: 600;
-}
-
 .chat__workspace-details {
   display: flex;
   align-items: center;
@@ -1814,11 +1804,35 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   margin: 0;
 }
 
-.chat__header-actions {
+.chat__side {
   position: relative;
+  z-index: 2;
+  grid-row: 1;
+  align-self: start;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  margin: 8px 4px 0;
+}
+
+.chat__side--left {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.chat__side--left > button {
+  max-inline-size: 100%;
+  padding-inline: 4px;
+}
+
+.chat__side--right {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
+.chat__side--right > button {
+  flex: none;
 }
 
 .chat__gauge {
@@ -1934,12 +1948,14 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 
 .chat__transcript-wrap[hidden] { display: none; }
 
-.chat__transcript-wrap::after {
+.workspace-conversation:not(.workspace-conversation--preview) .chat:has(.chat__transcript-wrap:not([hidden]))::after {
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: 120px;
-  box-shadow: inset 0 30px 60px -12px var(--pane-shadow), inset 0 30px 60px -12px var(--pane-shadow-accent);
+  height: min(calc(var(--shell-header-height) + 18px), 100%);
+  background:
+    linear-gradient(to bottom, var(--menu-shadow), var(--pane-shadow) 15%, transparent),
+    linear-gradient(to bottom, var(--pane-shadow-accent), transparent 70%);
   pointer-events: none;
   content: '';
 }

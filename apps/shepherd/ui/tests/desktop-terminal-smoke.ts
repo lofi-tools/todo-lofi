@@ -766,15 +766,16 @@ async function exerciseProjectSwitch(project: bridge.ProjectSnapshot, terminal: 
   await openInspectorTab('terminals')
 }
 
-async function selectTask(title: string) {
+async function selectTask({ id, title }: { id: string; title: string }) {
+  const loaded = () => document.querySelector('.chat')?.getAttribute('data-task-id') === id
   const task = await waitFor(title, () => {
-    if (document.querySelector('.chat__title')?.textContent === title) return true
+    if (loaded()) return true
     return Array.from(document.querySelectorAll<HTMLButtonElement>('.task'))
       .find((entry) => entry.querySelector('.task__title')?.textContent === title)
   })
   if (task !== true) {
     task.click()
-    await waitFor(`selected task ${title}`, () => document.querySelector('.chat__title')?.textContent === title)
+    await waitFor(`selected task ${title}`, loaded)
   }
 }
 
@@ -857,7 +858,7 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
     return pane && terminalOutput(pane).includes(marker)
   })
   const other = await bridge.createDraft(project.id, INTERRUPTED_TASK)
-  await selectTask(other.task.title)
+  await selectTask(other.task)
   await waitFor('second conversation opens as a draft', () => chatState() === 'draft' &&
     document.querySelector('#inspector-tab-conversation[aria-selected="true"]'))
   await openInspectorTab('terminals')
@@ -870,7 +871,7 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
     Array.from(document.querySelectorAll('.task')).some((row) =>
       row.querySelector('.task__title')?.textContent === task.title && row.querySelector('.terminal-attention')))
   await openInspectorTab('review')
-  await selectTask(task.title)
+  await selectTask(task)
   await waitFor('scripted transcript after switching back', () =>
     document.querySelector('.entry__permission-decision')?.textContent === 'allow' &&
     document.querySelector('#inspector-tab-conversation[aria-selected="true"]'))
@@ -882,6 +883,7 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
     return pane && terminalOutput(pane).includes(marker)
   })
   await exerciseStopProcess(scoped)
+  return other.task
 }
 
 async function openFixtureProject() {
@@ -1300,8 +1302,8 @@ async function smoke() {
   }
   await exerciseProjectSwitch(project, terminal)
   await exerciseSplit(project.id, terminal.id, terminal.title)
-  await exerciseTaskSwitch(project, terminal)
-  await selectTask(INTERRUPTED_TASK)
+  const interrupted = await exerciseTaskSwitch(project, terminal)
+  await selectTask(interrupted)
   await sendPrompt('Wait for approval while quitting')
   await waitFor('live task awaiting approval', () => chatState() === 'waiting')
   await openInspectorTab('terminals')
@@ -1341,9 +1343,10 @@ async function restore() {
     return pane && terminalOutput(pane).split('\n').some((line) => line.trim() === 'S4_RESTORED')
   })
 
-  const task = (await bridge.taskList(project.id)).tasks.find((entry) => entry.title !== INTERRUPTED_TASK && entry.worktreePath)
+  const { tasks } = await bridge.taskList(project.id)
+  const task = tasks.find((entry) => entry.title !== INTERRUPTED_TASK && entry.worktreePath)
   if (!task?.worktreePath) throw new Error('The original task worktree should survive relaunch')
-  await selectTask(task.title)
+  await selectTask(task)
   ;(await newTerminal('Task')).click()
   const scoped = await waitFor('a new terminal in the restored task', async () =>
     (await bridge.terminalList(project.id)).terminals.find((entry) => entry.taskId === task.id))
@@ -1354,7 +1357,9 @@ async function restore() {
     const pane = terminalPane(scoped.title)
     return pane && terminalOutput(pane).includes(marker)
   })
-  await selectTask(INTERRUPTED_TASK)
+  const interrupted = tasks.find((entry) => entry.title === INTERRUPTED_TASK)
+  if (!interrupted) throw new Error('The interrupted task should survive relaunch')
+  await selectTask(interrupted)
   await waitFor('interrupted task after relaunch', () => chatState() === 'interrupted')
 
   const search = await waitFor('header search after restart', () =>

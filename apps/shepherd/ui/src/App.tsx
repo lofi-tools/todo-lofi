@@ -3345,36 +3345,32 @@ export function App() {
           role={mainView() === 'conversation' ? 'tabpanel' : undefined} id="inspector-panel-conversation"
           aria-labelledby={mainView() === 'conversation' ? 'inspector-tab-conversation' : undefined}
           tabIndex={mainView() === 'conversation' ? 0 : undefined} hidden={settingsOpen() || mainView() === 'terminals'}>
-        <section class="chat" aria-label={mainView() === 'conversation' ? 'Task chat' : undefined} data-task-state={workspace()?.task.state}>
+        <section class="chat" aria-label={mainView() === 'conversation' ? 'Task chat' : undefined} data-task-id={workspace()?.task.id} data-task-state={workspace()?.task.state}>
           <Show when={workspace()}>
             {(current) => (
-              <header class="pane-header">
-                <div class="chat__heading">
-                  <span class="chat__project" title={current().project.name}>{current().project.name}</span>
-                  <span class="chat__heading-separator">{' / '}</span>
-                  <span class="chat__title" title={current().task.title}><SearchMark text={current().task.title}
-                    match={searchJump()?.taskId === current().task.id && searchJump()?.snippet.field === 'task' ? searchJump()?.snippet.matched : undefined} /></span>
+              <header class="chat__controls">
+                <div class="chat__side chat__side--left">
+                  <Show when={current().capabilities?.unreviewedTools}>
+                    <span class="chat__adapter" title="Pi's tools run under Pi's configuration; Shepherd cannot approve them">unreviewed tools</span>
+                  </Show>
+                  <Show when={current().task.state === 'done' && current().task.archiveUnmerged}>
+                    <span class="chat__adapter">Unmerged</span>
+                  </Show>
+                  <Show when={current().task.branchError}>
+                    {(error) => <button type="button" class="branch-error" title={error()}
+                      aria-label="Branch creation failed. Retry" disabled={pending()} onClick={retryBranch}>
+                      Branch creation failed · Retry
+                    </button>}
+                  </Show>
+                  <Show when={canCancel()}>
+                    <button type="button" class="project-action" onClick={cancelTurn}
+                      aria-keyshortcuts={chordFor('cancelTurn')}
+                      disabled={cancellingTurn() || !!cancelRequestTaskId()}>
+                      {cancellingTurn() ? 'Cancelling…' : 'Cancel turn'}
+                    </button>
+                  </Show>
                 </div>
-                <Show when={current().capabilities?.unreviewedTools}>
-                  <span class="chat__adapter" title="Pi's tools run under Pi's configuration; Shepherd cannot approve them">unreviewed tools</span>
-                </Show>
-                <Show when={current().task.state === 'done' && current().task.archiveUnmerged}>
-                  <span class="chat__adapter">Unmerged</span>
-                </Show>
-                <Show when={current().task.branchError}>
-                  {(error) => <button type="button" class="branch-error" title={error()}
-                    aria-label="Branch creation failed. Retry" disabled={pending()} onClick={retryBranch}>
-                    Branch creation failed · Retry
-                  </button>}
-                </Show>
-                <Show when={canCancel()}>
-                  <button type="button" class="project-action" onClick={cancelTurn}
-                    aria-keyshortcuts={chordFor('cancelTurn')}
-                    disabled={cancellingTurn() || !!cancelRequestTaskId()}>
-                    {cancellingTurn() ? 'Cancelling…' : 'Cancel turn'}
-                  </button>
-                </Show>
-                <div class="chat__header-actions" ref={headerActions}>
+                <div class="chat__side chat__side--right" ref={headerActions}>
                   <Show when={contextUsage()}>
                     {(usage) => (
                       <button type="button" class="chat__gauge" aria-haspopup="dialog"
@@ -3434,6 +3430,7 @@ export function App() {
             )}
           </Show>
 
+          <div class="chat__body">
           <Show when={workspace()?.diagnostics?.fallbackReason}>
             {(reason) => <p class="chat__adapter-note">{reason()}</p>}
           </Show>
@@ -3631,6 +3628,8 @@ export function App() {
               />
             )}
           </Show>
+
+          </div>
 
           <div class="composer">
             <Show when={setupNotice()}>

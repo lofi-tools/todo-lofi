@@ -564,9 +564,11 @@ current layout and give future changes a point of comparison.
   carries a small icon before its text: a git branch and Zed's worktree mark.
   Label the task checkout as Worktree or Main checkout, and leave space below
   the row. The branch truncates; the worktree path omits the project prefix.
-- Show the project name and chat title separated by a slash in the conversation
-  header. Give the project name a muted colour. Keep the other header content
-  to adapter notes and **Cancel turn**. Put **Show
+- Give the conversation a three-column grid with transparent control groups
+  at the left and right edges and the untitled transcript in the middle.
+  Put adapter status and **Cancel turn** on the left, and the context gauge
+  and task actions on the right. Wrap controls onto separate rows within
+  their side column as space narrows. Put **Show
   diagnostics** and **Delete task…** behind a trailing ⋯ menu that closes on a
   second click, an outside click or Escape. Diagnostics open as a card at the
   top of the conversation pane instead of a permanent disclosure, and the ⋯
@@ -613,8 +615,9 @@ current layout and give future changes a point of comparison.
   neighbours towards the conversation, with the preview beside its marker.
 - If an ACP turn ends without an agent response, show an incomplete-response
   notice in the transcript.
-- Overlay the top of the transcript with a broad inset shadow using the same
-  theme-aware shadow colours as the Git card, so messages scroll beneath it.
+- Add a strong, gradual inset shadow from the top of the conversation pane
+  across all three columns. Keep its visible depth close to the height of the
+  section header above it, with a soft tail as messages scroll underneath.
 - Render an agent's replies as formatted Markdown at the full transcript width,
   without a card per message: headings, bold and italic, inline code, fenced
   code blocks, lists, quotes, tables, rules and links. Keep search hits highlighted in
