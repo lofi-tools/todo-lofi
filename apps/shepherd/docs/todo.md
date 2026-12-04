@@ -30,6 +30,18 @@ published catalog. The catalog/agent-pool parent is otherwise implemented; its
 only unchecked part is the deferred snapshot refresh. The agent model pickers
 and login diagnostics are now implemented.
 
+## Workspace pane layout
+
+- [x] Move the Terminals and Preview menus from the right-pane header to the
+  middle section's header.
+- [ ] Show Terminals in the main pane, replacing the conversation when selected.
+- [ ] Show Preview in the main pane, replacing the conversation when selected.
+- [ ] Add a Conversation icon button to the main-pane header that switches the
+  main pane back to the conversation.
+- [ ] Make the right pane optional so it can be opened and closed.
+- [ ] Right-align the right-pane icons in the header and keep them in the same
+  position when the right pane opens or closes.
+
 ## Upcoming build-speed work
 
 On 2026-11-11, with dependencies already built in an isolated target directory,

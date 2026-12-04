@@ -215,6 +215,7 @@ textarea {
 }
 
 .shell__header-navigation,
+.shell__header-main,
 .shell__header-inspector {
   display: flex;
   align-items: center;
@@ -227,7 +228,9 @@ textarea {
   padding-inline-end: 8px;
 }
 
+.shell__header-main,
 .shell__header-inspector {
+  gap: 4px;
   padding-inline: 8px;
 }
 
@@ -3026,15 +3029,16 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 }
 
 .inspector {
-  display: grid;
-  grid-area: 1 / inspector / 3;
-  grid-template-rows: subgrid;
+  grid-area: 2 / inspector;
   min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
 }
 
-.inspector__tabs {
-  display: flex;
-  gap: 4px;
+.workspace-tabs {
+  display: grid;
+  grid-area: 1 / conversation / 2 / -1;
+  grid-template-columns: subgrid;
 }
 
 .inspector__tab {

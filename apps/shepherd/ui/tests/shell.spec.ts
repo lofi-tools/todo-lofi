@@ -7081,6 +7081,13 @@ test('tabs from the sidebar through chat and into the selected inspector panel',
   const sidebar = page.getByRole('complementary', { name: 'Workspace navigation' })
   const tablist = page.getByRole('tablist', { name: 'Inspector tabs' })
   const terminals = tablist.getByRole('tab', { name: 'Terminals' })
+  const mainHeader = tablist.locator('.shell__header-main')
+  const rightHeader = tablist.locator('.shell__header-inspector')
+  await expect(mainHeader.getByRole('tab')).toHaveCount(2)
+  await expect(mainHeader.getByRole('tab', { name: 'Terminals' })).toBeVisible()
+  await expect(mainHeader.getByRole('tab', { name: 'Preview' })).toBeVisible()
+  await expect(rightHeader.getByRole('tab', { name: 'Review' })).toBeVisible()
+  await expect(rightHeader.getByRole('tab', { name: 'Files' })).toBeVisible()
   await sidebar.locator('button:visible').last().focus()
 
   const chatStops: string[] = []
@@ -7095,7 +7102,7 @@ test('tabs from the sidebar through chat and into the selected inspector panel',
   await page.keyboard.press('Tab')
   await expect(page.getByRole('tabpanel', { name: 'Terminals' })).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'New terminal' })).toBeFocused()
+  await expect(page.getByRole('group', { name: 'Terminal types' }).locator('button[aria-pressed="true"]')).toBeFocused()
 
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Shift+Tab')

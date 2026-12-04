@@ -3033,47 +3033,39 @@ export function App() {
   const needsReview = () => reviewAvailable() && workspace()?.task.state === 'review'
   const terminalAttentionId = createUniqueId()
   const reviewAttentionId = createUniqueId()
-  const inspectorTabsHeader = (
-    <div
-      class="inspector__tabs"
-      role="tablist"
-      ref={inspectorTabList}
-      aria-label="Inspector tabs"
-      onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}
-    >
-      <For each={INSPECTOR_TABS}>
-        {(tab) => (
-          <button
-            type="button"
-            role="tab"
-            class="shell__icon-button inspector__tab"
-            id={`inspector-tab-${tab.id}`}
-            aria-label={tab.label}
-            aria-describedby={
-              tab.id === 'terminals' && tabAttention() ? terminalAttentionId
-                : tab.id === 'review' && needsReview() ? reviewAttentionId : undefined
-            }
-            aria-selected={tab.id === inspectorTab()}
-            tabIndex={tab.id === inspectorTab() ? 0 : -1}
-            onClick={() => { recordCurrentScreen(); setInspectorTab(tab.id) }}
-            aria-disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
-            aria-controls={`inspector-panel-${tab.id}`}
-            disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
-            title={tab.label}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d={tab.icon} />
-            </svg>
-            <Show when={tab.id === 'terminals' && tabAttention()}>
-              <span id={terminalAttentionId} class="terminal-attention" role="img" aria-label="Terminal needs attention" />
-            </Show>
-            <Show when={tab.id === 'review' && needsReview()}>
-              <span id={reviewAttentionId} class="terminal-attention" role="img" aria-label="Needs review" />
-            </Show>
-          </button>
-        )}
-      </For>
-    </div>
+  const inspectorTabButtons = (options: InspectorTabOption[]) => (
+    <For each={options}>
+      {(tab) => (
+        <button
+          type="button"
+          role="tab"
+          class="shell__icon-button inspector__tab"
+          id={`inspector-tab-${tab.id}`}
+          aria-label={tab.label}
+          aria-describedby={
+            tab.id === 'terminals' && tabAttention() ? terminalAttentionId
+              : tab.id === 'review' && needsReview() ? reviewAttentionId : undefined
+          }
+          aria-selected={tab.id === inspectorTab()}
+          tabIndex={tab.id === inspectorTab() ? 0 : -1}
+          onClick={() => { recordCurrentScreen(); setInspectorTab(tab.id) }}
+          aria-disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
+          aria-controls={`inspector-panel-${tab.id}`}
+          disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
+          title={tab.label}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={tab.icon} />
+          </svg>
+          <Show when={tab.id === 'terminals' && tabAttention()}>
+            <span id={terminalAttentionId} class="terminal-attention" role="img" aria-label="Terminal needs attention" />
+          </Show>
+          <Show when={tab.id === 'review' && needsReview()}>
+            <span id={reviewAttentionId} class="terminal-attention" role="img" aria-label="Needs review" />
+          </Show>
+        </button>
+      )}
+    </For>
   )
 
   const workspaceFooter = (
@@ -3733,10 +3725,18 @@ export function App() {
           </Show>
         </section>
 
-        <aside ref={inspector} class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
-          <div class="shell__header-inspector" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
-            {inspectorTabsHeader}
+        <Show when={!settingsOpen()}>
+          <div class="workspace-tabs" role="tablist" ref={inspectorTabList} aria-label="Inspector tabs"
+            onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}>
+            <div class="shell__header-main" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
+              {inspectorTabButtons(INSPECTOR_TABS.slice(0, 2))}
+            </div>
+            <div class="shell__header-inspector" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
+              {inspectorTabButtons(INSPECTOR_TABS.slice(2))}
+            </div>
           </div>
+        </Show>
+        <aside ref={inspector} class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
           <div class="inspector__pane">
             <InspectorPanel id="terminals" active={inspectorTab()}>
               <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
