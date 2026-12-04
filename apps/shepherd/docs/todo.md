@@ -36,7 +36,7 @@ and login diagnostics are now implemented.
   middle section's header.
 - [x] Show Terminals in the main pane, replacing the conversation when selected.
 - [x] Show Preview in the main pane, replacing the conversation when selected.
-- [ ] Add a Conversation icon button to the main-pane header that switches the
+- [x] Add a Conversation icon button to the main-pane header that switches the
   main pane back to the conversation.
 - [ ] Make the right pane optional so it can be opened and closed.
 - [ ] Right-align the right-pane icons in the header and keep them in the same

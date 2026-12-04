@@ -44,6 +44,7 @@ function enabledButton(label: string) {
 }
 
 async function newTerminal(scope: 'Project' | 'Task') {
+  await openInspectorTab('terminals')
   const filter = await enabledButton(scope)
   filter.click()
   return enabledButton('New terminal')
@@ -59,6 +60,7 @@ function chatSettled() {
 }
 
 async function sendPrompt(text: string) {
+  await openInspectorTab('conversation')
   const input = await waitFor('active composer', () => {
     const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Prompt"]')
     return textarea && !textarea.disabled && textarea
@@ -132,13 +134,13 @@ async function exerciseAccessibility(input: HTMLTextAreaElement) {
     document.querySelector<HTMLElement>('#inspector-tab-terminals[aria-selected="true"]'))
   const panelId = tab.getAttribute('aria-controls')
   const panel = panelId ? document.getElementById(panelId) : null
-  const header = tab.closest('.shell__header-inspector')?.getBoundingClientRect()
+  const header = tab.closest('.shell__header-main')?.getBoundingClientRect()
   const windowHeader = document.querySelector('.shell__header')?.getBoundingClientRect()
-  const pane = panel?.closest('.inspector__pane')?.getBoundingClientRect()
+  const pane = panel?.closest('.workspace-main-pane')?.getBoundingClientRect()
   if (!header || !windowHeader || !pane || header.top !== windowHeader.top ||
     header.height !== windowHeader.height || header.x !== pane.x || header.width !== pane.width || header.bottom !== pane.top ||
     panel?.getAttribute('aria-labelledby') !== tab.id) {
-    throw new Error('The Terminals tab does not align with its labelled inspector panel')
+    throw new Error('The Terminals tab does not align with its labelled middle panel')
   }
 
   input.focus()
@@ -573,6 +575,7 @@ async function exerciseIdleCanvasMove(terminal: bridge.TerminalSnapshot) {
 }
 
 async function exerciseInspectorResize(terminal: bridge.TerminalSnapshot) {
+  await openInspectorTab('files')
   const divider = await waitFor('inspector resize control', () =>
     document.querySelector<HTMLElement>('[aria-label="Resize inspector"]'))
   function fittedColumns() {
@@ -587,19 +590,22 @@ async function exerciseInspectorResize(terminal: bridge.TerminalSnapshot) {
     if (columns >= 2 && canvas.width === Math.ceil(columns * cellWidth * devicePixelRatio)
       && canvasMatchesDisplay(canvas)) return columns
   }
-  const initialFit = await waitFor('terminal frame fitted to the inspector', fittedColumns)
+  const initialFit = await waitFor('terminal frame fitted to the middle pane', fittedColumns)
   const initialColumns = await ptyColumns(terminal.id, terminal.title, 'INSPECTOR_BEFORE')
-  if (initialColumns !== initialFit) throw new Error('The PTY and initial inspector frame disagree')
+  if (initialColumns !== initialFit) throw new Error('The PTY and initial terminal frame disagree')
   const inspectorWidth = Number(divider.getAttribute('aria-valuenow'))
   press(divider, 'ArrowLeft')
   await waitFor('wider inspector', () => Number(divider.getAttribute('aria-valuenow')) > inspectorWidth)
-  const expandedFit = await waitFor('terminal frame fitted to the wider inspector', fittedColumns)
-  const expandedColumns = await ptyColumns(terminal.id, terminal.title, 'INSPECTOR_AFTER')
-  if (expandedColumns !== expandedFit || expandedColumns <= initialColumns) {
-    throw new Error('The PTY did not fit the wider inspector')
+  const narrowerFit = await waitFor('terminal frame fitted to the narrower middle pane', () => {
+    const columns = fittedColumns()
+    return columns && columns < initialFit && columns
+  })
+  const narrowerColumns = await ptyColumns(terminal.id, terminal.title, 'INSPECTOR_AFTER')
+  if (narrowerColumns !== narrowerFit) {
+    throw new Error('The PTY did not fit the narrower middle pane')
   }
   press(divider, 'ArrowRight')
-  await waitFor('terminal frame fitted to the restored inspector', () =>
+  await waitFor('terminal frame fitted to the restored middle pane', () =>
     Number(divider.getAttribute('aria-valuenow')) === inspectorWidth && fittedColumns() === initialFit)
   const restoredColumns = await ptyColumns(terminal.id, terminal.title, 'INSPECTOR_RESTORED')
   if (restoredColumns !== initialColumns) throw new Error('The PTY did not restore its original width')
@@ -851,6 +857,7 @@ async function exerciseTaskSwitch(project: bridge.ProjectSnapshot, shared: bridg
       row.querySelector('.task__title')?.textContent === task.title && row.querySelector('.terminal-attention')))
   await openInspectorTab('review')
   await selectTask(task.title)
+  await openInspectorTab('conversation')
   await waitFor('scripted transcript after switching back', () =>
     document.querySelector('.entry__permission-decision')?.textContent === 'allow')
   await waitFor('bell on the task’s Terminals tab', () =>
@@ -983,7 +990,7 @@ async function exerciseCodexEdit() {
   return { ok: true, streamedText: true, toolRow: true, reviewedWorktreeEdit: true, replay }
 }
 
-async function openInspectorTab(tab: 'terminals' | 'review' | 'git' | 'files') {
+async function openInspectorTab(tab: 'conversation' | 'terminals' | 'review' | 'git' | 'files') {
   const requested = tab
   if (tab === 'git') tab = 'files'
   const control = await waitFor(`${tab} tab`, () =>
@@ -1207,11 +1214,9 @@ async function smoke() {
   await waitFor('focused header search', () => document.activeElement === search && search.placeholder.startsWith('Search messages'))
   press(search, 'Escape')
   await waitFor('focus returns after closing header search', () => document.activeElement === searchOpener)
-  const start = await waitFor('shared terminal action', () => {
-    const entry = button('New terminal')
-    return entry && !entry.disabled && entry
-  })
+  const start = await newTerminal('Project')
   start.click()
+  ;(await enabledButton('Both')).click()
   const input = await waitFor('terminal input', () => document.querySelector<HTMLTextAreaElement>('.terminal-view__input'))
   const mac = navigator.platform.startsWith('Mac')
   const paletteBinding = mac ? 'Meta+K' : 'Control+Shift+K'
@@ -1281,6 +1286,7 @@ async function smoke() {
   await selectTask(INTERRUPTED_TASK)
   await sendPrompt('Wait for approval while quitting')
   await waitFor('live task awaiting approval', () => chatState() === 'waiting')
+  await openInspectorTab('terminals')
   await startHangupResistantJobs(terminal, 'quit')
   await openInspectorTab('git')
   await requestQuitWithLiveTask(3)

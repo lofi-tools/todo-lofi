@@ -3002,7 +3002,7 @@ export function App() {
     }
   }
 
-  function onInspectorTabKeyDown(event: KeyboardEvent, tabList: HTMLDivElement) {
+  function onPaneTabKeyDown(event: KeyboardEvent, tabList: HTMLDivElement) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
     const tabs = Array.from(tabList.querySelectorAll<HTMLButtonElement>('button:enabled'))
@@ -3054,7 +3054,7 @@ export function App() {
   const needsReview = () => reviewAvailable() && workspace()?.task.state === 'review'
   const terminalAttentionId = createUniqueId()
   const reviewAttentionId = createUniqueId()
-  const inspectorTabButtons = (options: InspectorTabOption[], active: () => MainView | RightTab, tabStop = active) => (
+  const paneTabButtons = (options: PaneTabOption[], active: () => MainView | RightTab, tabStop = active) => (
     <For each={options}>
       {(tab) => (
         <button
@@ -3069,7 +3069,11 @@ export function App() {
           }
           aria-selected={tab.id === active()}
           tabIndex={tab.id === tabStop() ? 0 : -1}
-          onClick={() => { recordCurrentScreen(); setInspectorTab(tab.id) }}
+          onClick={() => {
+            recordCurrentScreen()
+            if (tab.id === 'conversation') setMainView('conversation')
+            else setInspectorTab(tab.id)
+          }}
           aria-disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
           aria-controls={`inspector-panel-${tab.id}`}
           disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
@@ -3322,7 +3326,16 @@ export function App() {
           </SettingsDraftContext.Provider>
         </Show>
 
-        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state} hidden={settingsOpen() || mainView() !== 'conversation'}>
+        <Show when={!settingsOpen()}>
+          <div class="shell__header-main" role="tablist" aria-label="Main pane views" ref={mainTabList}
+            data-tauri-drag-region={isTauri() && mac ? '' : undefined}
+            onKeyDown={(event) => onPaneTabKeyDown(event, event.currentTarget)}>
+            {paneTabButtons(MAIN_TABS, mainView)}
+          </div>
+        </Show>
+        <div class="workspace-conversation" role="tabpanel" id="inspector-panel-conversation"
+          aria-labelledby="inspector-tab-conversation" tabIndex={0} hidden={settingsOpen() || mainView() !== 'conversation'}>
+        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state}>
           <Show when={workspace()}>
             {(current) => (
               <header class="pane-header">
@@ -3745,14 +3758,8 @@ export function App() {
             </Show>}
           </Show>
         </section>
+        </div>
 
-        <Show when={!settingsOpen()}>
-          <div class="shell__header-main" role="tablist" aria-label="Main pane views" ref={mainTabList}
-            data-tauri-drag-region={isTauri() && mac ? '' : undefined}
-            onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}>
-            {inspectorTabButtons(MAIN_TABS, mainView, () => mainView() === 'conversation' ? 'terminals' : mainView())}
-          </div>
-        </Show>
         <div class="workspace-main-pane" ref={terminalPanel} hidden={settingsOpen() || mainView() === 'conversation'}>
           <InspectorPanel id="terminals" active={mainView()}>
             <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
@@ -3794,8 +3801,8 @@ export function App() {
         <Show when={!settingsOpen()}>
           <div class="shell__header-inspector" role="tablist" aria-label="Inspector tabs" ref={inspectorTabList}
             data-tauri-drag-region={isTauri() && mac ? '' : undefined}
-            onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}>
-            {inspectorTabButtons(INSPECTOR_TABS, inspectorTab)}
+            onKeyDown={(event) => onPaneTabKeyDown(event, event.currentTarget)}>
+            {paneTabButtons(INSPECTOR_TABS, inspectorTab)}
           </div>
         </Show>
         <aside class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
@@ -4238,8 +4245,8 @@ function HeadlinePicker(props: PickerMenuProps & { text: string }) {
   )
 }
 
-interface InspectorTabOption {
-  id: bridge.InspectorTab
+interface PaneTabOption {
+  id: bridge.InspectorTab | 'conversation'
   label: string
   enabled: boolean
   icon: string
@@ -4272,12 +4279,13 @@ function WorktreeIcon() {
 }
 
 
-const MAIN_TABS: InspectorTabOption[] = [
+const MAIN_TABS: PaneTabOption[] = [
+  { id: 'conversation', label: 'Conversation', enabled: true, icon: 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 3v-3a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z' },
   { id: 'terminals', label: 'Terminals', enabled: true, icon: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm4 3 3 3-3 3m6 0h4' },
   { id: 'preview', label: 'Preview', enabled: true, icon: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
 ]
 
-const INSPECTOR_TABS: InspectorTabOption[] = [
+const INSPECTOR_TABS: PaneTabOption[] = [
   { id: 'review', label: 'Review', enabled: true, icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 14l3 3 5-5' },
   { id: 'files', label: 'Files', enabled: true, icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z' },
 ]
