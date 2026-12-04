@@ -2,6 +2,8 @@ import { For, Show, createSignal, onCleanup, onMount } from 'solid-js'
 
 import { diagnosticHistory, reportError, type Diagnostic } from './diagnostics'
 
+const deferredResizeNotification = 'ResizeObserver loop completed with undelivered notifications.'
+
 export function ErrorNotifications() {
   const [toast, setToast] = createSignal<Diagnostic>()
   const [history, setHistory] = createSignal<Diagnostic[]>([])
@@ -12,8 +14,11 @@ export function ErrorNotifications() {
   onMount(() => {
     const receive = (event: Event) => {
       const record = (event as CustomEvent<Diagnostic>).detail
-      setToast(record)
       setHistory((current) => [...current.slice(-199), record])
+      // The browser retries these notifications on the next rendering cycle.
+      if (record.operation === 'window' && record.message === deferredResizeNotification &&
+          record.details === deferredResizeNotification) return
+      setToast(record)
       if (timer !== undefined) window.clearTimeout(timer)
       timer = window.setTimeout(() => setToast(undefined), 7000)
     }

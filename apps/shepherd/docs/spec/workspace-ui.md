@@ -301,6 +301,8 @@ current layout and give future changes a point of comparison.
   new records remain separate from an interrupted final record. Distinct
   operations and error chains remain separate even when their messages match,
   and nested aggregate causes retain their messages and codes.
+  Keep the webview's deferred ResizeObserver notification in **Error history**
+  without a toast. The webview retries delivery on a later frame.
 - After restart, show a dismissible notice for previous process records whose
   identity matches or cannot be verified. Show the PID and inspection status,
   allow a recheck, and explain that a match may belong to another instance.

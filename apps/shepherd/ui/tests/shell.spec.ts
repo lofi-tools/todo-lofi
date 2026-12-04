@@ -3182,6 +3182,26 @@ test('shows file errors as temporary toasts and keeps diagnostic history', async
   await expect(page.getByRole('dialog', { name: 'Error history' })).toContainText('Permission denied opening workspace')
 })
 
+test('records deferred ResizeObserver notifications without an error toast', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('ready to go', { exact: true })).toBeVisible()
+  const message = 'ResizeObserver loop completed with undelivered notifications.'
+  await page.evaluate((message) => window.dispatchEvent(new ErrorEvent('error', { message })), message)
+  const toast = page.locator('.error-toast')
+  await expect(toast).toHaveCount(0)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Error history' }).click()
+  const history = page.getByRole('dialog', { name: 'Error history' })
+  await expect(history.locator('summary')).toHaveText(message)
+  await history.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.evaluate((message) => window.dispatchEvent(new ErrorEvent('error', {
+    message, error: new Error(message),
+  })), message)
+  await expect(toast).toContainText(message)
+})
+
 test('preserves diagnostic context for distinct errors with the same message', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('ready to go', { exact: true })).toBeVisible()
