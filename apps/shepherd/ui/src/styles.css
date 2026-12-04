@@ -1049,6 +1049,8 @@ textarea {
 }
 
 .chat {
+  --conversation-content-width: 72ch;
+
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1758,7 +1760,13 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 6px 21px 10px;
+  margin-inline: auto;
+  padding: 6px 9px 10px;
+}
+
+.composer,
+.chat__workspace-details {
+  inline-size: min(var(--conversation-content-width), calc(100% - 32px));
 }
 
 .composer:has(+ .chat__workspace-details) { margin-bottom: 0; }
@@ -2286,7 +2294,7 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   display: flex;
   flex-direction: column;
   gap: calc(12px + var(--density-space));
-  max-width: 72ch;
+  max-inline-size: var(--conversation-content-width);
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -2751,7 +2759,7 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   position: relative;
   display: flex;
   flex-direction: column;
-  margin: 12px;
+  margin: 12px auto;
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 12px;

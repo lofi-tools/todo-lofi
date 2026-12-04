@@ -640,6 +640,9 @@ current layout and give future changes a point of comparison.
 ## Conversation composer
 
 - The text area and its controls share one card at the bottom of the chat.
+  Center the composer on the transcript's 72-character column and let both
+  shrink to fit a narrower pane. Keep the branch and checkout labels beneath
+  the composer within the same width.
   Use the raised surface, slightly rounded corners, and a broad inset shadow
   across the whole card. The blue focus border encloses both rows. The current
   radius is 12 px and the card has 8 px of padding on every side. Use a muted

@@ -7107,6 +7107,31 @@ test('clears a terminal bell when its focused window returns', async ({ page }) 
   await expect(input).toBeFocused()
 })
 
+test('sizes the composer to the transcript column in wide and narrow panes', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 800 })
+  await page.goto('/')
+  const conversation = page.getByRole('region', { name: 'Task chat' })
+  const transcript = conversation.locator('.transcript')
+  const composer = conversation.locator('.composer')
+  const bounds = async () => {
+    const [pane, messages, input] = await Promise.all([
+      conversation.boundingBox(), transcript.boundingBox(), composer.boundingBox(),
+    ])
+    if (!pane || !messages || !input) throw new Error('Conversation layout is unavailable')
+    expect(Math.abs(input.width - messages.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(input.x - messages.x)).toBeLessThanOrEqual(1)
+    return { pane, input }
+  }
+  await expect(transcript).toBeVisible()
+  const wide = await bounds()
+  expect(wide.pane.width - wide.input.width).toBeGreaterThan(100)
+
+  await page.setViewportSize({ width: 800, height: 800 })
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
+  const narrow = await bounds()
+  expect(narrow.input.width).toBeLessThan(wide.input.width)
+})
+
 test('switches the main pane by keyboard and preserves the conversation draft', async ({ page }) => {
   await page.goto('/')
   const chat = page.getByRole('region', { name: 'Task chat' })
