@@ -649,6 +649,9 @@ current layout and give future changes a point of comparison.
   and leave their position alone once they scroll up. Opening a conversation,
   switching back to it, or returning to it from Settings or Freebuff starts at
   the latest row.
+- When messages continue below the visible transcript, fade the bottom edge
+  upwards into the conversation just above the composer. Clear the fade at
+  the latest row so the last message stays readable.
 
 ## Conversation composer
 

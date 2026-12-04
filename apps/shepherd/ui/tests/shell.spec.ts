@@ -2322,6 +2322,9 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   })
   const rail = page.getByRole('navigation', { name: 'Your messages' })
   await expect(rail.getByRole('button')).toHaveCount(20)
+  const transcriptWrap = page.locator('.chat__transcript-wrap')
+  const bottomFade = /chat__transcript-wrap--fade-bottom/
+  await expect(transcriptWrap).not.toHaveClass(bottomFade)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const second = rail.getByRole('button', { name: 'Go to your message 2', exact: true })
   const initialLeft = await second.locator('span').evaluate((element) => element.getBoundingClientRect().left)
@@ -2336,6 +2339,14 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   await first.click()
   const transcript = page.getByRole('region', { name: 'Transcript' })
   await expect.poll(() => transcript.evaluate((element) => element.scrollTop)).toBeLessThan(100)
+  await expect(transcriptWrap).toHaveClass(bottomFade)
+  const fade = await transcriptWrap.evaluate((wrap) => {
+    const style = getComputedStyle(wrap, '::after')
+    return { background: style.backgroundImage, bottom: style.bottom, pointerEvents: style.pointerEvents }
+  })
+  expect(fade.background).toContain('linear-gradient(to top')
+  expect(fade.bottom).toBe('0px')
+  expect(fade.pointerEvents).toBe('none')
   await expect(first).toHaveClass(/message-rail__item--visible/)
   const last = rail.getByRole('button', { name: 'Go to your message 20', exact: true })
   await expect(last).not.toHaveClass(/message-rail__item--visible/)
@@ -2380,6 +2391,8 @@ test('message rail previews and navigates user messages', async ({ page }) => {
   await expect(first).not.toHaveClass(/message-rail__item--visible/)
   await first.focus()
   await expect(rail.getByRole('tooltip')).toHaveText('Question 1')
+  await transcript.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  await expect(transcriptWrap).not.toHaveClass(bottomFade)
 })
 
 test('selecting Antigravity Auto switches from Plan and sends Auto', async ({ page }) => {

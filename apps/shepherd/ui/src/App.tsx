@@ -474,7 +474,7 @@ export function App() {
   let searchOpener: HTMLElement | undefined
   let transcript: HTMLDivElement | undefined
   const [transcriptOverflows, setTranscriptOverflows] = createSignal(false)
-  let followTranscript = true
+  const [followTranscript, setFollowTranscript] = createSignal(true)
   let lastOpenTaskId: string | undefined
   const currentAgent = () => workspace()?.task.agent ?? newTaskAgent()
   const currentAgentName = () => !workspace() && agentAvailability() && !agentAvailability()?.[newTaskAgent()] ? 'No agent available' : bridge.AGENT_LABELS[currentAgent()]
@@ -2188,9 +2188,9 @@ export function App() {
     lastOpenTaskId = taskId
     setHeaderMenu(undefined)
     setDiagnosticsOpen(false)
-    followTranscript = true
+    setFollowTranscript(true)
     queueMicrotask(() => {
-      if (followTranscript && transcript) transcript.scrollTop = transcript.scrollHeight
+      if (followTranscript() && transcript) transcript.scrollTop = transcript.scrollHeight
     })
   })
 
@@ -2213,7 +2213,7 @@ export function App() {
   createEffect(() => {
     // Read the entries so streamed text and new rows keep the view at the bottom.
     const awaitingResponse = awaitingAgentResponse()
-    if ((!workspace()?.transcript && !awaitingResponse) || !transcript || searchJump() || !followTranscript) return
+    if ((!workspace()?.transcript && !awaitingResponse) || !transcript || searchJump() || !untrack(followTranscript)) return
     transcript.scrollTop = transcript.scrollHeight
   })
 
@@ -3483,11 +3483,12 @@ export function App() {
             )}
           </Show>
 
-          <div class="chat__transcript-wrap" hidden={!!freebuffProjectId()}>
+          <div class="chat__transcript-wrap" classList={{ 'chat__transcript-wrap--fade-bottom': transcriptOverflows() && !followTranscript() }}
+            hidden={!!freebuffProjectId()}>
           <div class="chat__transcript" classList={{ 'chat__transcript--rail': transcriptOverflows() && !!workspace()?.transcript.some((entry) => entry.kind.type === 'userMessage') }} ref={transcript} tabIndex={-1} role="region" aria-label="Transcript"
             onScroll={(event) => {
               const element = event.currentTarget
-              followTranscript = element.scrollHeight - element.scrollTop - element.clientHeight <= 24
+              setFollowTranscript(element.scrollHeight - element.scrollTop - element.clientHeight <= 24)
             }}>
             <Show when={workspace() && selectedProject()?.missing}>
               <p class="empty" role="status">The project folder is unavailable.</p>
@@ -3606,7 +3607,7 @@ export function App() {
           <Show when={transcriptOverflows()}><MessageRail entries={transcriptRows()} transcript={() => transcript} onNavigate={(entryId) => {
             const entry = transcript?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(entryId)}"]`)
             if (!entry || !transcript) return
-            followTranscript = false
+            setFollowTranscript(false)
             transcript.scrollTo({ top: transcript.scrollTop + entry.getBoundingClientRect().top - transcript.getBoundingClientRect().top - 16, behavior: 'smooth' })
           }} /></Show>
           </div>
