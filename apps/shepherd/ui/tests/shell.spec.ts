@@ -7310,6 +7310,7 @@ test('resizes a split and reopens a hidden terminal from the instance list', asy
 
 test('resizes the inspector and restores the saved width for the selected task', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
   const divider = page.getByRole('separator', { name: 'Resize inspector' })
   const width = async () => Number(await divider.getAttribute('aria-valuenow'))
   const inspectorHeader = page.locator('.shell__header-inspector')
@@ -7337,6 +7338,35 @@ test('resizes the inspector and restores the saved width for the selected task',
   await expect.poll(width).toBe(360)
   await page.getByRole('button', { name: 'Ship it', exact: true }).click()
   await expect.poll(width).toBe(456)
+})
+
+test('opens and closes the optional inspector without switching the main pane', async ({ page }) => {
+  await page.goto('/?scoped-terminals')
+  const inspector = page.getByRole('complementary', { name: 'Inspector', exact: true })
+  const divider = page.getByRole('separator', { name: 'Resize inspector' })
+  const toggle = page.getByRole('button', { name: 'Toggle inspector' })
+  const files = page.getByRole('tab', { name: 'Files', exact: true })
+  const terminals = page.getByRole('tab', { name: 'Terminals', exact: true })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(inspector).toBeHidden()
+  await expect(divider).toBeHidden()
+  await terminals.click()
+  const terminalPanel = page.getByRole('tabpanel', { name: 'Terminals', exact: true })
+  const full = await terminalPanel.boundingBox()
+  await files.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(inspector.getByRole('tabpanel', { name: 'Files' })).toBeVisible()
+  await expect(divider).toBeVisible()
+  const split = await terminalPanel.boundingBox()
+  expect(split?.width ?? 0).toBeLessThan(full?.width ?? 0)
+
+  await toggle.click()
+  await expect(inspector).toBeHidden()
+  await expect(terminals).toHaveAttribute('aria-selected', 'true')
+  expect(await terminalPanel.boundingBox()).toEqual(full)
+  await toggle.press('Enter')
+  await expect(inspector.getByRole('tabpanel', { name: 'Files' })).toBeVisible()
+  await expect(terminalPanel).toBeVisible()
 })
 
 test('saves Quad and Single layouts while keeping the terminal instances', async ({ page }) => {

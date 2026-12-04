@@ -654,6 +654,8 @@ export function App() {
   type MainView = 'conversation' | 'terminals' | 'preview'
   type RightTab = 'review' | 'files'
   const [mainView, setMainView] = createSignal<MainView>('conversation')
+  const [inspectorOpen, setInspectorOpen] = createSignal(false)
+  const inspectorOpened = createMemo((opened) => opened || inspectorOpen(), false)
   const [inspectorTabs, setInspectorTabs] = createSignal(new Map<string | null, RightTab>())
   const [explorerMode, setExplorerMode] = createSignal<'files' | 'changes'>('files')
   const [fileRequest, setFileRequest] = createSignal<{ taskId: string; path: string }>()
@@ -677,6 +679,7 @@ export function App() {
       return
     }
     setRightTab(tab)
+    setInspectorOpen(true)
   }
 
   function setRightTab(tab: RightTab | 'git') {
@@ -697,16 +700,16 @@ export function App() {
     setInspectorTabs((tabs) => tabs.has(projectId) ? tabs : new Map(tabs).set(projectId, tab))
   }
 
-  type ScreenPath = { settings: boolean; projectId: string | null; taskId: string | null; main: MainView; inspector: RightTab; category: SettingsCategory; settingsProjectId?: string }
+  type ScreenPath = { settings: boolean; projectId: string | null; taskId: string | null; main: MainView; inspector: RightTab; inspectorOpen: boolean; category: SettingsCategory; settingsProjectId?: string }
   const [history, setHistory] = createSignal<ScreenPath[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
   let restoringHistory = false
   let historyTimer: ReturnType<typeof setTimeout> | undefined
-  const currentScreen = (): ScreenPath => ({ settings: settingsOpen(), projectId: selectedProjectId(), taskId: selectedTaskId(), main: mainView(), inspector: preferredInspectorTab(), category: settingsCategory(), settingsProjectId: settingsProjectId() })
+  const currentScreen = (): ScreenPath => ({ settings: settingsOpen(), projectId: selectedProjectId(), taskId: selectedTaskId(), main: mainView(), inspector: preferredInspectorTab(), inspectorOpen: inspectorOpen(), category: settingsCategory(), settingsProjectId: settingsProjectId() })
   function sameScreen(left: ScreenPath, right: ScreenPath) {
     if (left.settings !== right.settings) return false
     return left.settings ? left.category === right.category && (left.category !== 'Projects' || left.settingsProjectId === right.settingsProjectId)
-      : left.projectId === right.projectId && left.taskId === right.taskId && left.main === right.main && left.inspector === right.inspector
+      : left.projectId === right.projectId && left.taskId === right.taskId && left.main === right.main && left.inspector === right.inspector && left.inspectorOpen === right.inspectorOpen
   }
   function recordScreen(screen: ScreenPath) {
     const entries = history()
@@ -772,6 +775,7 @@ export function App() {
       batch(() => {
         setMainView(target.main)
         setRightTab(target.inspector)
+        setInspectorOpen(target.inspectorOpen)
         setProjectSettingsRequest(undefined)
         setSettingsCategory(target.category)
         setSettingsProjectId(target.settingsProjectId)
@@ -1670,7 +1674,7 @@ export function App() {
   }
 
   function focusPane(target: unknown, step: number) {
-    const tab = settingsOpen() ? undefined : inspectorTabList?.querySelector<HTMLButtonElement>('button[aria-selected="true"]')
+    const tab = settingsOpen() ? undefined : inspectorTabList?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
     const mainTab = settingsOpen() ? undefined : mainTabList?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
     const terminalStops = !settingsOpen() && mainView() === 'terminals' && terminalPanel
       ? Array.from(terminalPanel.querySelectorAll<HTMLTextAreaElement>('.terminal-view__input')) : []
@@ -3054,7 +3058,7 @@ export function App() {
   const needsReview = () => reviewAvailable() && workspace()?.task.state === 'review'
   const terminalAttentionId = createUniqueId()
   const reviewAttentionId = createUniqueId()
-  const paneTabButtons = (options: PaneTabOption[], active: () => MainView | RightTab, tabStop = active) => (
+  const paneTabButtons = (options: PaneTabOption[], active: () => MainView | RightTab | undefined, tabStop = active) => (
     <For each={options}>
       {(tab) => (
         <button
@@ -3176,7 +3180,7 @@ export function App() {
 
   return (
     <>
-      <WorkspaceFrame canGoBack={historyIndex() > 0} canGoForward={historyIndex() < history().length - 1} onBack={() => navigateHistory(-1)} onForward={() => navigateHistory(1)} taskId={selectedTaskId()} inspectorWidth={inspectorWidth()} onInspectorWidthChange={resizeInspector} settingsOpen={settingsOpen() || onboarding()}
+      <WorkspaceFrame canGoBack={historyIndex() > 0} canGoForward={historyIndex() < history().length - 1} onBack={() => navigateHistory(-1)} onForward={() => navigateHistory(1)} taskId={selectedTaskId()} inspectorWidth={inspectorWidth()} inspectorOpen={inspectorOpen()} onInspectorWidthChange={resizeInspector} settingsOpen={settingsOpen() || onboarding()}
         search={<TaskSearch open={searchOpen()} disabled={pending() || !projects().length} shortcut={chordFor('searchTasks')}
           mac={mac}
           inputRef={(input) => { searchInput = input }}
@@ -3799,13 +3803,24 @@ export function App() {
           </InspectorPanel>
         </div>
         <Show when={!settingsOpen()}>
-          <div class="shell__header-inspector" role="tablist" aria-label="Inspector tabs" ref={inspectorTabList}
-            data-tauri-drag-region={isTauri() && mac ? '' : undefined}
-            onKeyDown={(event) => onPaneTabKeyDown(event, event.currentTarget)}>
-            {paneTabButtons(INSPECTOR_TABS, inspectorTab)}
+          <div class="shell__header-inspector" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
+            <div class="inspector__tabs" role="tablist" aria-label="Inspector tabs" ref={inspectorTabList}
+              onKeyDown={(event) => onPaneTabKeyDown(event, event.currentTarget)}>
+              {paneTabButtons(INSPECTOR_TABS, () => inspectorOpen() ? inspectorTab() : undefined, inspectorTab)}
+            </div>
+            <button type="button" class="shell__icon-button inspector__tab" aria-label="Toggle inspector"
+              title={inspectorOpen() ? 'Hide inspector' : 'Show inspector'}
+              aria-expanded={inspectorOpen()} aria-controls="workspace-inspector"
+              onClick={() => { recordCurrentScreen(); setInspectorOpen((open) => !open) }}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M15 4v16" />
+              </svg>
+            </button>
           </div>
         </Show>
-        <aside class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
+        <aside class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen() || !inspectorOpen()}>
+          <Show when={inspectorOpened()}>
           <div class="inspector__pane">
             <InspectorPanel id="review" active={inspectorTab()} lazy>
               <Show when={workspace()?.task.id} keyed fallback={<p class="empty">Select a task to review.</p>}>
@@ -3849,6 +3864,7 @@ export function App() {
               </Show>
             </InspectorPanel>
           </div>
+          </Show>
         </aside>
         </>}><Onboarding priority={preferences()?.app['agents.priority']} onComplete={async (priority) => {
           await editPreference('agents.priority', priority)
@@ -4004,6 +4020,7 @@ function WorkspaceFrame(props: {
   footer: JSX.Element
   taskId: string | null
   inspectorWidth: number | null
+  inspectorOpen: boolean
   onInspectorWidthChange: (width: number) => Promise<void>
   search: JSX.Element
   sidebarHidden: boolean
@@ -4059,7 +4076,7 @@ function WorkspaceFrame(props: {
   const dragRegion = macWindow ? '' : undefined
 
   return (
-    <div class="shell" classList={{ 'shell--sidebar-hidden': props.sidebarHidden }} style={{
+    <div class="shell" classList={{ 'shell--sidebar-hidden': props.sidebarHidden, 'shell--inspector-hidden': !props.inspectorOpen || props.settingsOpen }} style={{
       '--workspace-inspector-width': requestedWidth() === null ? undefined : `${requestedWidth()}px`,
       '--inspector-min-width': `${INSPECTOR_MIN_WIDTH}px`,
       '--inspector-max-width': `${INSPECTOR_MAX_WIDTH}px`,
@@ -4068,7 +4085,7 @@ function WorkspaceFrame(props: {
       <header class="shell__header" aria-label="Workspace header">
         <Show when={!props.settingsOpen}>
           <Show when={!props.sidebarHidden}><span class="shell__header-divider shell__header-divider--conversation" aria-hidden="true" /></Show>
-          <span class="shell__header-divider shell__header-divider--inspector" aria-hidden="true" />
+          <Show when={props.inspectorOpen}><span class="shell__header-divider shell__header-divider--inspector" aria-hidden="true" /></Show>
         </Show>
         <div class="shell__header-navigation" data-tauri-drag-region={dragRegion}>
           <Show when={macWindow}>
@@ -4119,7 +4136,7 @@ function WorkspaceFrame(props: {
       </nav>
       <div class="shell__body" ref={body}>
         {props.children}
-        <div class="workspace-divider" role="separator" aria-label="Resize inspector" hidden={props.settingsOpen}
+        <div class="workspace-divider" role="separator" aria-label="Resize inspector" hidden={props.settingsOpen || !props.inspectorOpen}
           aria-controls="workspace-inspector" aria-orientation="vertical" tabIndex={0}
           aria-valuemin={INSPECTOR_MIN_WIDTH} aria-valuemax={metrics().limit}
           aria-valuenow={Math.max(INSPECTOR_MIN_WIDTH, metrics().width)}

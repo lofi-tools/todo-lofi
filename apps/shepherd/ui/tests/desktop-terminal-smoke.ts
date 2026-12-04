@@ -1309,6 +1309,7 @@ async function restore() {
   if (terminals.length) throw new Error('Terminals from the previous app run should be removed')
   const layout = await bridge.terminalLayout(project.id)
   if (layout.root) throw new Error('The saved split should no longer reference stopped terminals')
+  ;(await enabledButton('Toggle inspector')).click()
   await waitFor('Files tab selected after relaunch', () =>
     document.querySelector('#inspector-tab-files[aria-selected="true"]'))
   await openInspectorTab('terminals')

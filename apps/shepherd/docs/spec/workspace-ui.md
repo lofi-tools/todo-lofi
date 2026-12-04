@@ -50,12 +50,15 @@ current layout and give future changes a point of comparison.
   vertical dividers in the header align with the internal pane boundaries.
 - Disable automatic spelling correction, spellcheck, and inline writing
   predictions in Shepherd's own text fields, including the composer.
-- Keep the inspector on the right. Place **Conversation**, **Terminals** and
+- Place the optional inspector on the right. Place **Conversation**, **Terminals** and
   **Preview** in the middle section's header. Place **Review** and **Files** in
   the right header.
   Open the conversation in the middle by default. **Terminals** and
   **Preview** each replace the conversation in the middle pane when selected.
   The **Conversation** icon returns to the current conversation and its draft.
+  Start with the inspector closed. **Review** or **Files** opens it on that
+  tab. **Toggle inspector** closes it or reopens the last selected right tab.
+  The middle pane expands into the space when the inspector closes.
   Give each icon an accessible name and tooltip. Use Left and Right to switch
   between available tabs. Disable **Review** when the current task has no
   changes to review. If Review is selected and its changes disappear, show

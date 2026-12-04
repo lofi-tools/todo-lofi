@@ -210,6 +210,10 @@ textarea {
   --sidebar-track: 0px;
 }
 
+.shell--inspector-hidden {
+  --inspector-track: 0px;
+}
+
 .sidebar[hidden] {
   display: none;
 }
@@ -3037,6 +3041,15 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
 
 .shell__header-main { grid-area: 1 / conversation; }
 .shell__header-inspector { grid-area: 1 / inspector; }
+.shell--inspector-hidden .shell__header-inspector {
+  grid-column: conversation / -1;
+  justify-self: end;
+}
+
+.inspector__tabs {
+  display: flex;
+  gap: 4px;
+}
 
 .inspector__tab {
   position: relative;
