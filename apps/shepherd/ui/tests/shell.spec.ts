@@ -560,6 +560,7 @@ test.beforeEach(async ({ context }) => {
     }
     if (options.has('terminal-presets')) {
       tasks.push({ ...tasks[0], id: 'task-later', title: 'Other task' })
+      terminals[1] = { ...terminals[1], endedAt: null, exitCode: null }
       terminals.push(
         { ...terminals[0], id: 'terminal-3', title: 'Terminal 3' },
         { ...terminals[0], id: 'terminal-4', title: 'Terminal 4' },
@@ -1986,6 +1987,7 @@ test('searches app commands, explains unavailable actions, and switches workspac
 test('forwards one claimed shortcut to a terminal and keeps ordinary readline shortcuts', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64' }))
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const terminal = page.getByRole('region', { name: 'Terminal 1' }).getByRole('textbox')
   const palette = page.getByRole('dialog', { name: 'Command palette' })
   await terminal.press('Control+K')
@@ -2006,6 +2008,7 @@ test('forwards one claimed shortcut to a terminal and keeps ordinary readline sh
   await expect(terminal).toBeFocused()
   await page.evaluate(() => localStorage.setItem('fixture.keybindings', JSON.stringify({ forwardKey: 'F9' })))
   await page.reload()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Command palette' })).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K')
   await terminal.press('F9')
   await terminal.press('Control+Shift+K')
@@ -4536,6 +4539,7 @@ test('selects an available Freebuff agent for a new composer', async ({ page }) 
 
 test('encodes typed keys and legacy control aliases into terminal input', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   await expect(input).toBeVisible()
@@ -4598,6 +4602,7 @@ for (const { name, platform, route, writes } of [
 
 test('bounds stalled terminal input and reserves room for key release', async ({ page }) => {
   await page.goto('/?kitty-terminal&blocked-terminal-write')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   await expect(page.getByText('BB', { exact: true })).toBeAttached()
   const writes = () => page.evaluate(() => (window as unknown as { __writes: string[] }).__writes)
@@ -4632,6 +4637,7 @@ test('bounds stalled terminal input and reserves room for key release', async ({
 test('pairs terminal mouse presses and releases when the input queue fills', async ({ page }) => {
   const loadTerminal = async () => {
     await page.goto('/?mouse-terminal&blocked-terminal-write')
+    await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
     await expect(page.getByText('BB', { exact: true })).toBeAttached()
     await page.locator('.terminal-view__canvas').hover({ position: { x: 2, y: 2 } })
   }
@@ -4667,6 +4673,7 @@ test('pairs terminal mouse presses and releases when the input queue fills', asy
 
 test('reports horizontal terminal wheel movement alongside vertical steps', async ({ page }) => {
   await page.goto('/?mouse-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByLabel('Terminal output')).toHaveText('BB')
   const canvas = page.locator('.terminal-view__canvas')
   const writes = () => page.evaluate(() => window.__writes)
@@ -4687,6 +4694,7 @@ test('reports horizontal terminal wheel movement alongside vertical steps', asyn
   expect(await writes()).toHaveLength(3)
 
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByLabel('Terminal output')).toHaveText('BB')
   expect(await wheel(1)).toBe(true)
   expect(await writes()).toEqual([])
@@ -4694,6 +4702,7 @@ test('reports horizontal terminal wheel movement alongside vertical steps', asyn
 
 test('releases a held terminal mouse button when focus leaves', async ({ page }) => {
   await page.goto('/?mouse-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByText('BB', { exact: true })).toBeAttached()
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   const writes = () => page.evaluate(() => window.__writes)
@@ -4716,6 +4725,7 @@ test('releases a held terminal mouse button when focus leaves', async ({ page })
 
 test('paints the latest terminal output when a hidden window returns', async ({ page }) => {
   await page.goto('/?scrollback-selection')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const output = page.getByLabel('Terminal output')
   await expect(output).toHaveText('BB')
 
@@ -4776,6 +4786,7 @@ test('reconnects an expired frame subscription without restarting the shell', as
 
 test('reports an unrecoverable terminal frame acknowledgement failure', async ({ page }) => {
   await page.goto('/?scrollback-selection&terminal-ack-failure')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await expect(page.getByLabel('Terminal output')).toHaveText('BB')
   await page.evaluate(() => {
     const fixture = window as unknown as { __emitTerminalHistory: (offset: number, glyph: string) => void }
@@ -4786,6 +4797,7 @@ test('reports an unrecoverable terminal frame acknowledgement failure', async ({
 
 test('keeps a selection while new output leaves the selected scrollback unchanged', async ({ page }) => {
   await page.goto('/?scrollback-selection')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const output = page.getByLabel('Terminal output')
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   const emit = (offset: number, glyph: string) => page.evaluate(({ offset, glyph }) => {
@@ -4845,6 +4857,7 @@ for (const mac of process.platform === 'darwin' ? [true, false] : [false]) {
       await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64' }))
     }
     await page.goto('/')
+    await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
     await expect(page.getByLabel('Terminal output')).toHaveText('BB')
     const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
     await page.locator('.terminal-view__canvas').dblclick({ position: { x: 2, y: 2 } })
@@ -6672,6 +6685,7 @@ test('shows the agent exit and keeps the prompt available after reopening', asyn
 for (const publish of [true, false]) {
   test(`opens another terminal after an exit ${publish ? 'with the atomic update' : 'before the update arrives'}`, async ({ page }) => {
     await page.goto('/?terminal-layout-race')
+    await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
     const pane = page.getByRole('tabpanel', { name: 'Terminals' })
     await expect(pane.getByRole('region', { name: 'Terminal 2' })).toBeVisible()
     await page.evaluate((publish) => (window as unknown as { __endTerminalWithLayout: (publish: boolean) => void }).__endTerminalWithLayout(publish), publish)
@@ -6687,6 +6701,7 @@ for (const publish of [true, false]) {
 
 test('keeps concurrently added panes while retrying a terminal open', async ({ page }) => {
   await page.goto('/?terminal-layout-race')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const pane = page.getByRole('tabpanel', { name: 'Terminals' })
   await expect(pane.getByRole('region', { name: 'Terminal 2' })).toBeVisible()
   await page.evaluate(() => (window as unknown as { __addConcurrentTerminalPane: () => void }).__addConcurrentTerminalPane())
@@ -6741,6 +6756,7 @@ test('keeps an idle terminal aligned across scale changes and pane moves', async
   })
   await scaleDisplay(2)
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const canvas = page.getByRole('region', { name: 'Terminal 1', exact: true }).locator('canvas')
   const rendering = () => canvas.evaluate((element: HTMLCanvasElement) => {
     const bounds = element.getBoundingClientRect()
@@ -6789,6 +6805,7 @@ test('keeps an idle terminal aligned across scale changes and pane moves', async
 
 test('accents only the outer border of the terminal receiving input', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const shared = page.getByRole('region', { name: 'Terminal 1', exact: true })
   const task = page.getByRole('region', { name: 'Task shell', exact: true })
   const taskInput = task.getByRole('textbox', { name: 'Terminal', exact: true })
@@ -6819,23 +6836,24 @@ test('accents only the outer border of the terminal receiving input', async ({ p
   await sharedInput.focus()
   await expect(shared).toHaveCSS('border-color', focusedBorder)
   await expect(task).toHaveCSS('border-color', idleBorder)
-  await page.getByLabel('Prompt').focus()
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).focus()
   await expect(shared).toHaveCSS('border-color', idleBorder)
 })
 
 test('keeps the shared terminal attached while switching task terminals', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const shared = page.getByRole('region', { name: 'Terminal 1' })
   const scoped = page.getByRole('region', { name: 'Task shell' })
   await expect(shared.getByRole('textbox')).toBeVisible()
   await expect(scoped.getByRole('textbox')).toBeVisible()
 
-  await page.getByRole('button', { name: /Other task/ }).click()
+  await page.getByRole('button', { name: 'Other task', exact: true }).click()
   await expect(scoped).toHaveCount(0)
   await expect(shared.getByRole('textbox')).toBeVisible()
 
-  await page.getByRole('button', { name: /Ship it/ }).click()
+  await page.getByRole('button', { name: 'Ship it', exact: true }).click()
   await expect(scoped.getByRole('textbox')).toBeVisible()
   const subscriptions = await page.evaluate(() =>
     (window as unknown as { __subscriptions: string[] }).__subscriptions,
@@ -6846,6 +6864,7 @@ test('keeps the shared terminal attached while switching task terminals', async 
 
 test('marks shared terminals and filters the list and panes by type', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const shared = page.getByRole('region', { name: 'Terminal 1' })
   const scoped = page.getByRole('region', { name: 'Task shell' })
@@ -6874,6 +6893,7 @@ test('marks shared terminals and filters the list and panes by type', async ({ p
 
 test('shares a task terminal from its header menu', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const list = page.getByRole('list', { name: 'Terminals' })
   await expect(list.getByRole('button', { name: /Share/ })).toHaveCount(0)
@@ -6956,6 +6976,7 @@ test('streams read-only Codex command output beside a live shell', async ({ page
 
 test('shows an interactive ACP terminal only for its owning task', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const shared = page.getByRole('region', { name: 'Terminal 1', exact: true })
   await expect(shared).toBeVisible()
   const terminal: AgentTerminal = { id: 'agent-fixture', title: 'Run tests', live: true, exitCode: null }
@@ -7028,6 +7049,7 @@ test('forwards browser IME commits once and discards cancelled preedit', async (
 
 test('keeps terminal find open when Escape belongs to an IME composition', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const terminal = page.getByRole('textbox', { name: 'Terminal', exact: true })
   const modifier = await page.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta' : 'Control+Shift')
   await terminal.press(`${modifier}+f`)
@@ -7046,6 +7068,7 @@ test('keeps terminal find open when Escape belongs to an IME composition', async
 
 test('clears a terminal bell when its focused window returns', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const input = page.getByRole('region', { name: 'Task shell' }).getByRole('textbox')
   await expect(page.getByRole('region', { name: 'Task shell' })).toHaveAccessibleDescription('Task terminal')
   const tab = page.getByRole('tab', { name: 'Terminals' })
@@ -7074,15 +7097,14 @@ test('clears a terminal bell when its focused window returns', async ({ page }) 
   await expect(input).toBeFocused()
 })
 
-test('tabs from the sidebar through chat and into the selected inspector panel', async ({ page }) => {
+test('tabs from the sidebar through chat and opens Terminals in the middle pane', async ({ page }) => {
   await page.goto('/')
   const chat = page.getByRole('region', { name: 'Task chat' })
   await expect(chat.getByPlaceholder('Ask anything, @ to mention files, / for commands')).toBeEnabled()
   const sidebar = page.getByRole('complementary', { name: 'Workspace navigation' })
-  const tablist = page.getByRole('tablist', { name: 'Inspector tabs' })
-  const terminals = tablist.getByRole('tab', { name: 'Terminals' })
-  const mainHeader = tablist.locator('.shell__header-main')
-  const rightHeader = tablist.locator('.shell__header-inspector')
+  const mainHeader = page.getByRole('tablist', { name: 'Main pane views' })
+  const rightHeader = page.getByRole('tablist', { name: 'Inspector tabs' })
+  const terminals = mainHeader.getByRole('tab', { name: 'Terminals' })
   await expect(mainHeader.getByRole('tab')).toHaveCount(2)
   await expect(mainHeader.getByRole('tab', { name: 'Terminals' })).toBeVisible()
   await expect(mainHeader.getByRole('tab', { name: 'Preview' })).toBeVisible()
@@ -7099,44 +7121,48 @@ test('tabs from the sidebar through chat and into the selected inspector panel',
   }
   expect(chatStops).toContain('composer__input')
   await expect(terminals).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(chat).toBeHidden()
+  const terminalPanel = page.locator('.workspace-main-pane').getByRole('tabpanel', { name: 'Terminals' })
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('tabpanel', { name: 'Terminals' })).toBeFocused()
+  await expect(terminalPanel).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('group', { name: 'Terminal types' }).locator('button[aria-pressed="true"]')).toBeFocused()
 
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(terminals).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
-  expect(await chat.evaluate((pane) => pane.contains(document.activeElement))).toBe(true)
 })
 
 test('enables Review only while the worktree has changes', async ({ page }) => {
   await page.goto('/?review-fixture&watch-git')
   const tabs = page.getByRole('tablist', { name: 'Inspector tabs' })
   const review = tabs.getByRole('tab', { name: 'Review', exact: true })
-  const preview = tabs.getByRole('tab', { name: 'Preview', exact: true })
   const files = tabs.getByRole('tab', { name: 'Files', exact: true })
   await expect(review).toBeDisabled()
-  await preview.click()
-  await page.keyboard.press('ArrowRight')
+  await files.press('ArrowRight')
   await expect(files).toBeFocused()
-  await expect.poll(() => page.evaluate(() => window.__fileWatchIds())).toContain('file-watch-1')
+  await expect.poll(() => page.evaluate(() => window.__fileWatchIds().length)).toBeGreaterThan(0)
 
-  await page.evaluate(() => window.__publishFileChanges('file-watch-1', [
-    { path: 'src/main.rs', kind: 'modified', originalPath: null },
-  ]))
+  await page.evaluate(() => {
+    for (const id of window.__fileWatchIds()) window.__publishFileChanges(id, [
+      { path: 'src/main.rs', kind: 'modified', originalPath: null },
+    ])
+  })
   await expect(review).toHaveAccessibleDescription('Needs review')
   await review.click()
   await expect(page.getByRole('tabpanel', { name: 'Review', exact: true })).toBeVisible()
 
-  await page.evaluate(() => window.__publishFileChanges('file-watch-1', []))
+  await page.evaluate(() => {
+    for (const id of window.__fileWatchIds()) window.__publishFileChanges(id, [])
+  })
   await expect(review).toBeDisabled()
-  await expect(page.getByRole('tabpanel', { name: 'Terminals', exact: true })).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Files', exact: true })).toBeVisible()
 })
 
 test('preserves the other terminal when a saved pane is missing', async ({ page }) => {
   await page.goto('/?missing-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const live = page.getByRole('region', { name: 'Terminal 1' })
   const unavailable = page.getByRole('region', { name: 'Unavailable terminal' })
@@ -7153,6 +7179,7 @@ test('preserves the other terminal when a saved pane is missing', async ({ page 
 
 test('closes a running terminal and removes its pane and tab', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const pane = page.getByRole('region', { name: 'Task shell', exact: true })
   const tab = page.getByRole('button', { name: 'Task shell', exact: true })
   for (const [state, description] of [
@@ -7174,6 +7201,7 @@ test('closes a running terminal and removes its pane and tab', async ({ page }) 
 
 test('skips an ended terminal still referenced by the saved layout', async ({ page }) => {
   await page.goto('/?saved-ended-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const terminals = page.getByRole('tabpanel', { name: 'Terminals' })
   await expect(terminals.getByRole('region', { name: 'Terminal 1', exact: true }).getByRole('textbox')).toBeVisible()
   await expect(terminals.getByRole('button', { name: 'Terminal 2', exact: true })).toHaveCount(0)
@@ -7183,6 +7211,7 @@ test('skips an ended terminal still referenced by the saved layout', async ({ pa
 
 test('rearranges terminals with a preview of the final drop area', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const source = page.getByRole('region', { name: 'Task shell', exact: true })
   const target = page.getByRole('region', { name: 'Terminal 1', exact: true })
   const layout = page.locator('.terminal-tree-root')
@@ -7235,6 +7264,7 @@ test('rearranges terminals with a preview of the final drop area', async ({ page
 
 test('resizes a split and reopens a hidden terminal from the instance list', async ({ page }) => {
   await page.goto('/?scoped-terminals')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
 
   const divider = page.getByRole('separator', { name: 'Resize terminal split' })
   await expect(divider).toHaveAttribute('aria-valuenow', '50')
@@ -7310,6 +7340,7 @@ test('resizes the inspector and restores the saved width for the selected task',
 
 test('saves Quad and Single layouts while keeping the terminal instances', async ({ page }) => {
   await page.goto('/?terminal-presets')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const readLayout = () => page.evaluate(() =>
     (window as unknown as { __terminalLayout: () => TerminalLayout }).__terminalLayout().root)
   const leaf = (number: number | 'later') => ({ type: 'pane', terminalId: `terminal-${number}` })
@@ -7343,6 +7374,7 @@ test('saves Quad and Single layouts while keeping the terminal instances', async
 
 test('moves focus by direction between the Terminals tab and live splits', async ({ page }) => {
   await page.goto('/?terminal-presets')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   await page.getByRole('button', { name: 'Command palette' }).click()
   const palette = page.getByRole('dialog', { name: 'Command palette' })
   await palette.getByRole('combobox').fill('Terminal layout quad')
@@ -7354,6 +7386,8 @@ test('moves focus by direction between the Terminals tab and live splits', async
   await tab.press('ArrowDown')
   await expect(header(1)).toBeFocused()
   await page.keyboard.press('ArrowRight')
+  await expect(header(2)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
   await expect(header(1)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(header(3)).toBeFocused()
@@ -7375,6 +7409,7 @@ test('moves focus by direction between the Terminals tab and live splits', async
 test('exposes current terminal output and lets keyboard users copy or leave the terminal', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/?scrollback-selection')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const output = page.getByRole('region', { name: 'Terminal output' })
   await expect(output).toMatchAriaSnapshot(`- region "Terminal output": BB`)
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
@@ -7419,6 +7454,7 @@ test('exposes current terminal output and lets keyboard users copy or leave the 
 
 test('reports a Kitty release after its shortcut modifier is released', async ({ page }) => {
   await page.goto('/?kitty-shortcuts')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   await expect(page.getByText('BB', { exact: true })).toBeAttached()
   await input.focus()
@@ -7435,6 +7471,7 @@ test('reports a Kitty release after its shortcut modifier is released', async ({
 
 test('releases reported Kitty keys when focus leaves a terminal', async ({ page }) => {
   await page.goto('/?kitty-terminal')
+  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Terminal', exact: true })
   const writes = () => page.evaluate(() => window.__writes)
   const firstKeys = ['\x1b[97;;97u', '\x1b[98;;98u', '\x1b[97;1:3u', '\x1b[98;1:3u']

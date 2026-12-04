@@ -52,12 +52,14 @@ current layout and give future changes a point of comparison.
   predictions in Shepherd's own text fields, including the composer.
 - Keep the inspector on the right. Place **Terminals** and **Preview** in the
   middle section's header. Place **Review** and **Files** in the right header.
+  Open the conversation in the middle by default. Selecting **Terminals**
+  replaces the conversation with the terminal workspace.
   Give each icon an accessible name and tooltip. Use Left and Right to switch
   between available tabs. Disable **Review** when the current task has no
   changes to review. If Review is selected and its changes disappear, show
-  Terminals. Show terminal and review attention as dots with accessible
-  descriptions. The tabs follow the conversation in the Tab
-  sequence, with one tab stop for the selected tab and the named panel next.
+  Files. Show terminal and review attention as dots with accessible
+  descriptions. Each tab group has one tab stop. The active terminal panel
+  follows its header control in the Tab sequence.
   Settings replaces the Projects sidebar, conversation, and inspector; the
   inspector tabs and resize control are hidden until Settings closes. The wider
   settings navigation contains the heading and a search field; the settings

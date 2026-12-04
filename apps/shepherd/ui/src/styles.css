@@ -3035,11 +3035,8 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   grid-template-rows: minmax(0, 1fr);
 }
 
-.workspace-tabs {
-  display: grid;
-  grid-area: 1 / conversation / 2 / -1;
-  grid-template-columns: subgrid;
-}
+.shell__header-main { grid-area: 1 / conversation; }
+.shell__header-inspector { grid-area: 1 / inspector; }
 
 .inspector__tab {
   position: relative;
@@ -3067,11 +3064,14 @@ button.pool__agent-label { padding: 0; border: 0; background: transparent; color
   height: 6px;
 }
 
+.workspace-main-pane,
 .inspector__pane {
   padding: calc(12px + var(--density-space));
-  border-left: 1px solid var(--border);
   overflow: auto;
 }
+
+.workspace-main-pane { grid-area: 2 / conversation; }
+.inspector__pane { border-left: 1px solid var(--border); }
 
 .inspector__panel {
   height: 100%;

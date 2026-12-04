@@ -651,16 +651,20 @@ export function App() {
     return false
   })
   const [setupTerminalRequest, setSetupTerminalRequest] = createSignal<{ id: string }>()
-  const [inspectorTabs, setInspectorTabs] = createSignal(new Map<string | null, bridge.InspectorTab>())
+  type MainView = 'conversation' | 'terminals' | 'preview'
+  type RightTab = 'review' | 'files'
+  const [mainView, setMainView] = createSignal<MainView>('conversation')
+  const [inspectorTabs, setInspectorTabs] = createSignal(new Map<string | null, RightTab>())
   const [explorerMode, setExplorerMode] = createSignal<'files' | 'changes'>('files')
   const [fileRequest, setFileRequest] = createSignal<{ taskId: string; path: string }>()
-  const preferredInspectorTab = () => inspectorTabs().get(selectedProjectId()) ?? 'terminals'
+  const preferredInspectorTab = () => inspectorTabs().get(selectedProjectId()) ?? 'files'
   const inspectorTab = () => {
     const tab = preferredInspectorTab()
-    return tab === 'review' && !reviewAvailable() ? 'terminals' : tab
+    return tab === 'review' && !reviewAvailable() ? 'files' : tab
   }
   let pendingInspectorTabSave = Promise.resolve()
-  let inspector: HTMLElement | undefined
+  let terminalPanel: HTMLDivElement | undefined
+  let mainTabList: HTMLDivElement | undefined
   let inspectorTabList: HTMLDivElement | undefined
   const [emptyInspectorWidth, setEmptyInspectorWidth] = createSignal<number | null>(null)
   const inspectorWidth = () => selectedTaskId()
@@ -668,6 +672,15 @@ export function App() {
     : emptyInspectorWidth()
 
   function setInspectorTab(tab: bridge.InspectorTab) {
+    if (tab === 'terminals' || tab === 'preview') {
+      setMainView(tab)
+      return
+    }
+    if (mainView() === 'preview') setMainView('conversation')
+    setRightTab(tab)
+  }
+
+  function setRightTab(tab: RightTab | 'git') {
     const projectId = selectedProjectId()
     if (tab === 'git') { setExplorerMode('changes'); tab = 'files' }
     setInspectorTabs((tabs) => new Map(tabs).set(projectId, tab))
@@ -681,20 +694,20 @@ export function App() {
 
   function restoreInspectorTab(projectId: string, tab: bridge.InspectorTab) {
     if (tab === 'git') { setExplorerMode('changes'); tab = 'files' }
-    if (!INSPECTOR_TABS.some((option) => option.id === tab && option.enabled)) return
+    if (tab !== 'review' && tab !== 'files') return
     setInspectorTabs((tabs) => tabs.has(projectId) ? tabs : new Map(tabs).set(projectId, tab))
   }
 
-  type ScreenPath = { settings: boolean; projectId: string | null; taskId: string | null; inspector: bridge.InspectorTab; category: SettingsCategory; settingsProjectId?: string }
+  type ScreenPath = { settings: boolean; projectId: string | null; taskId: string | null; main: MainView; inspector: RightTab; category: SettingsCategory; settingsProjectId?: string }
   const [history, setHistory] = createSignal<ScreenPath[]>([])
   const [historyIndex, setHistoryIndex] = createSignal(-1)
   let restoringHistory = false
   let historyTimer: ReturnType<typeof setTimeout> | undefined
-  const currentScreen = (): ScreenPath => ({ settings: settingsOpen(), projectId: selectedProjectId(), taskId: selectedTaskId(), inspector: preferredInspectorTab(), category: settingsCategory(), settingsProjectId: settingsProjectId() })
+  const currentScreen = (): ScreenPath => ({ settings: settingsOpen(), projectId: selectedProjectId(), taskId: selectedTaskId(), main: mainView(), inspector: preferredInspectorTab(), category: settingsCategory(), settingsProjectId: settingsProjectId() })
   function sameScreen(left: ScreenPath, right: ScreenPath) {
     if (left.settings !== right.settings) return false
     return left.settings ? left.category === right.category && (left.category !== 'Projects' || left.settingsProjectId === right.settingsProjectId)
-      : left.projectId === right.projectId && left.taskId === right.taskId && left.inspector === right.inspector
+      : left.projectId === right.projectId && left.taskId === right.taskId && left.main === right.main && left.inspector === right.inspector
   }
   function recordScreen(screen: ScreenPath) {
     const entries = history()
@@ -758,7 +771,8 @@ export function App() {
         setWorkspace(null)
       }
       batch(() => {
-        setInspectorTab(target.inspector)
+        setMainView(target.main)
+        setRightTab(target.inspector)
         setProjectSettingsRequest(undefined)
         setSettingsCategory(target.category)
         setSettingsProjectId(target.settingsProjectId)
@@ -1552,7 +1566,7 @@ export function App() {
   }
 
   function workspaceTerminal(target: unknown): target is HTMLTextAreaElement {
-    return target instanceof HTMLTextAreaElement && target.matches('.inspector .terminal-view__input')
+    return target instanceof HTMLTextAreaElement && !!terminalPanel?.contains(target) && target.matches('.terminal-view__input')
   }
 
   const commandConditions = (focus: unknown = paletteOpener): Record<bridge.CommandCondition, boolean> => {
@@ -1658,15 +1672,16 @@ export function App() {
 
   function focusPane(target: unknown, step: number) {
     const tab = settingsOpen() ? undefined : inspectorTabList?.querySelector<HTMLButtonElement>('button[aria-selected="true"]')
-    const terminalStops = !settingsOpen() && inspectorTab() === 'terminals' && inspector
-      ? Array.from(inspector.querySelectorAll<HTMLTextAreaElement>('.terminal-view__input')) : []
-    const inspectorStops = tab ? [tab, ...terminalStops] : terminalStops
+    const mainTab = settingsOpen() ? undefined : mainTabList?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
+    const terminalStops = !settingsOpen() && mainView() === 'terminals' && terminalPanel
+      ? Array.from(terminalPanel.querySelectorAll<HTMLTextAreaElement>('.terminal-view__input')) : []
+    const terminalGroup = mainTab ? [mainTab, ...terminalStops] : terminalStops
     const sidebarStop = sidebarHidden() || settingsOpen() ? undefined
       : sidebar?.querySelector<HTMLElement>('.project[aria-current="true"]')
     const chatStop = settingsOpen() ? document.querySelector<HTMLElement>('.settings__nav button[aria-current="true"]')
-      : promptInput?.disabled ? transcript : promptInput
-    const stops = terminalStops.length && inspectorStops.some((stop) => stop === target) ? inspectorStops
-      : [sidebarStop, chatStop, ...inspectorStops].filter((stop): stop is HTMLElement => !!stop)
+      : mainView() === 'conversation' ? promptInput?.disabled ? transcript : promptInput : undefined
+    const stops = terminalStops.length && terminalGroup.some((stop) => stop === target) ? terminalGroup
+      : [sidebarStop, chatStop, ...terminalGroup, tab].filter((stop): stop is HTMLElement => !!stop)
     if (!stops.length) return
     const current = stops.findIndex((stop) => stop === target || (stop === sidebarStop && target instanceof Node && sidebar?.contains(target)))
     const next = current < 0 ? (step > 0 ? 0 : stops.length - 1) : (current + step + stops.length) % stops.length
@@ -2108,6 +2123,7 @@ export function App() {
     }
     recordCurrentScreen()
     closeTaskSearch(false)
+    setMainView('conversation')
     setFreebuffProjectId(undefined)
     void run(async () => {
       const project = projects().find((candidate) => candidate.id === hit.projectId)
@@ -2416,7 +2432,7 @@ export function App() {
         break
       }
       case 'terminalBell':
-        if (event.data.terminalId === focusedTerminal() && inspectorTab() === 'terminals' && document.hasFocus()) break
+        if (event.data.terminalId === focusedTerminal() && mainView() === 'terminals' && document.hasFocus()) break
         setTerminalAttention((bells) => bells.some((bell) => bell.terminalId === event.data.terminalId) ? bells : [...bells, event.data])
         break
       case 'terminalListChanged':
@@ -2551,6 +2567,7 @@ export function App() {
       return
     }
     recordCurrentScreen()
+    setMainView('conversation')
     setDraftAgentManuallySelected(false)
     setFreebuffProjectId(undefined)
     setComposingProjectId(projectId)
@@ -2968,13 +2985,13 @@ export function App() {
   function onInspectorFocusShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey ||
         !workspaceShortcutsEnabled() ||
-        inspectorTab() !== 'terminals' || !inspector) return
-    const tab = inspectorTabList?.querySelector<HTMLButtonElement>('#inspector-tab-terminals')
+        mainView() !== 'terminals' || !terminalPanel) return
+    const tab = mainTabList?.querySelector<HTMLButtonElement>('#inspector-tab-terminals')
     const target = event.target
-    if (!tab || !(target instanceof HTMLElement) || (target !== tab && !inspector.contains(target))) return
+    if (!tab || !(target instanceof HTMLElement) || (target !== tab && !terminalPanel.contains(target))) return
     if (event.ctrlKey || event.metaKey || event.shiftKey ||
         !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
-    const destination = terminalArrowDestination(inspector, tab, target, event.key)
+    const destination = terminalArrowDestination(terminalPanel, tab, target, event.key)
     if (destination) {
       event.preventDefault()
       destination.focus()
@@ -3033,7 +3050,7 @@ export function App() {
   const needsReview = () => reviewAvailable() && workspace()?.task.state === 'review'
   const terminalAttentionId = createUniqueId()
   const reviewAttentionId = createUniqueId()
-  const inspectorTabButtons = (options: InspectorTabOption[]) => (
+  const inspectorTabButtons = (options: InspectorTabOption[], active: () => MainView | RightTab, tabStop = active) => (
     <For each={options}>
       {(tab) => (
         <button
@@ -3046,8 +3063,8 @@ export function App() {
             tab.id === 'terminals' && tabAttention() ? terminalAttentionId
               : tab.id === 'review' && needsReview() ? reviewAttentionId : undefined
           }
-          aria-selected={tab.id === inspectorTab()}
-          tabIndex={tab.id === inspectorTab() ? 0 : -1}
+          aria-selected={tab.id === active()}
+          tabIndex={tab.id === tabStop() ? 0 : -1}
           onClick={() => { recordCurrentScreen(); setInspectorTab(tab.id) }}
           aria-disabled={!tab.enabled || (tab.id === 'review' && !reviewAvailable())}
           aria-controls={`inspector-panel-${tab.id}`}
@@ -3301,7 +3318,7 @@ export function App() {
           </SettingsDraftContext.Provider>
         </Show>
 
-        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state} hidden={settingsOpen()}>
+        <section class="chat" aria-label="Task chat" data-task-state={workspace()?.task.state} hidden={settingsOpen() || mainView() === 'terminals'}>
           <Show when={workspace()}>
             {(current) => (
               <header class="pane-header">
@@ -3726,52 +3743,60 @@ export function App() {
         </section>
 
         <Show when={!settingsOpen()}>
-          <div class="workspace-tabs" role="tablist" ref={inspectorTabList} aria-label="Inspector tabs"
+          <div class="shell__header-main" role="tablist" aria-label="Main pane views" ref={mainTabList}
+            data-tauri-drag-region={isTauri() && mac ? '' : undefined}
             onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}>
-            <div class="shell__header-main" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
-              {inspectorTabButtons(INSPECTOR_TABS.slice(0, 2))}
-            </div>
-            <div class="shell__header-inspector" data-tauri-drag-region={isTauri() && mac ? '' : undefined}>
-              {inspectorTabButtons(INSPECTOR_TABS.slice(2))}
-            </div>
+            {inspectorTabButtons(MAIN_TABS, mainView, () => mainView() === 'conversation' ? 'terminals' : mainView())}
           </div>
         </Show>
-        <aside ref={inspector} class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
+        <div class="workspace-main-pane" ref={terminalPanel} hidden={settingsOpen() || mainView() !== 'terminals'}>
+          <InspectorPanel id="terminals" active={mainView()}>
+            <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
+              {(projectId) => <TerminalPane
+                projectId={projectId} taskId={selectedTaskId()} agent={workspace()?.task.agent}
+                agentState={workspace()?.task.state} agentFailed={!!workspace()?.task.error}
+                launchingTaskId={startingTerminalTask()?.projectId === projectId ? startingTerminalTask()?.taskId : undefined}
+                taskHasWorktree={!!workspace()?.task.worktreePath}
+                transcript={workspace()?.transcript}
+                agentTerminals={workspace()?.task.id === selectedTaskId() && workspace()?.capabilities?.agentTerminals ? workspace()?.agentTerminals : undefined}
+                listEvent={terminalListEvent()} setupTerminalRequest={setupTerminalRequest()} shown={!settingsOpen() && mainView() === 'terminals'}
+                freebuffFront={!!freebuffProjectId()}
+                onOpenFreebuff={() => {
+                  const projectId = selectedProjectId()
+                  if (projectId) {
+                    setMainView('conversation')
+                    void openFreebuff(projectId)
+                  }
+                }}
+                onCommands={setTerminalCommands} taskTerminalShortcut={chordFor('newTaskTerminal')}
+                onShow={() => setInspectorTab('terminals')}
+                onLayoutLoaded={(layout) => restoreInspectorTab(projectId, layout.inspectorTab)}
+                attention={projectAttention().map((bell) => bell.terminalId)} onTerminalFocus={focusTerminal}
+              />}
+            </Show>
+          </InspectorPanel>
+        </div>
+        <Show when={!settingsOpen()}>
+          <div class="shell__header-inspector" role="tablist" aria-label="Inspector tabs" ref={inspectorTabList}
+            data-tauri-drag-region={isTauri() && mac ? '' : undefined}
+            onKeyDown={(event) => onInspectorTabKeyDown(event, event.currentTarget)}>
+            {inspectorTabButtons(INSPECTOR_TABS, inspectorTab)}
+          </div>
+        </Show>
+        <aside class="inspector" id="workspace-inspector" aria-label="Inspector" hidden={settingsOpen()}>
           <div class="inspector__pane">
-            <InspectorPanel id="terminals" active={inspectorTab()}>
-              <Show when={selectedProjectId()} keyed fallback={<p class="empty">No terminals yet.</p>}>
-                {(projectId) => <TerminalPane
-                  projectId={projectId} taskId={selectedTaskId()} agent={workspace()?.task.agent}
-                  agentState={workspace()?.task.state} agentFailed={!!workspace()?.task.error}
-                  launchingTaskId={startingTerminalTask()?.projectId === projectId ? startingTerminalTask()?.taskId : undefined}
-                  taskHasWorktree={!!workspace()?.task.worktreePath}
-                  transcript={workspace()?.transcript}
-                  agentTerminals={workspace()?.task.id === selectedTaskId() && workspace()?.capabilities?.agentTerminals ? workspace()?.agentTerminals : undefined}
-                  listEvent={terminalListEvent()} setupTerminalRequest={setupTerminalRequest()} shown={!settingsOpen() && inspectorTab() === 'terminals'}
-                  freebuffFront={!!freebuffProjectId()}
-                  onOpenFreebuff={() => {
-                    const projectId = selectedProjectId()
-                    if (projectId) void openFreebuff(projectId)
-                  }}
-                  onCommands={setTerminalCommands} taskTerminalShortcut={chordFor('newTaskTerminal')}
-                  onShow={() => setInspectorTab('terminals')}
-                  onLayoutLoaded={(layout) => restoreInspectorTab(projectId, layout.inspectorTab)}
-                  attention={projectAttention().map((bell) => bell.terminalId)} onTerminalFocus={focusTerminal}
-                />}
-              </Show>
-            </InspectorPanel>
-            <InspectorPanel id="preview" active={inspectorTab()}>
+            <InspectorPanel id="preview" active={mainView()}>
               <Show when={selectedProjectId()} keyed fallback={<p class="empty">Select a project to preview.</p>}>
                 {(projectId) => <PreviewPane projectId={projectId} url={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.url'] ?? selectedProject()?.previewUrl}
                   taskId={workspace()?.task.id}
                   taskHasWorktree={!!workspace()?.task.worktreePath}
                   servers={preferences()?.projects[selectedProject()?.path ?? '']?.['preview.servers'] ?? []}
-                  shown={!settingsOpen() && inspectorTab() === 'preview'} canAddToPrompt={canAddPreviewNote()}
+                  shown={!settingsOpen() && mainView() === 'preview'} canAddToPrompt={canAddPreviewNote()}
                   attachmentLimit={attachmentLimit()}
                   onAddToPrompt={addPreviewNote} onProjectSettings={() => openProjectSettings(projectId)} onShowTerminals={() => setInspectorTab('terminals')} />}
               </Show>
             </InspectorPanel>
-            <InspectorPanel id="review" active={inspectorTab()} lazy>
+            <InspectorPanel id="review" active={mainView() === 'preview' ? 'preview' : inspectorTab()} lazy>
               <Show when={workspace()?.task.id} keyed fallback={<p class="empty">Select a task to review.</p>}>
                 {(taskId) => <ReviewPane
                   task={workspace()!.task}
@@ -3789,7 +3814,7 @@ export function App() {
                 />}
               </Show>
             </InspectorPanel>
-            <InspectorPanel id="files" active={inspectorTab()} lazy>
+            <InspectorPanel id="files" active={mainView() === 'preview' ? 'preview' : inspectorTab()} lazy>
               <Show when={selectedProject()?.missing === false && selectedProjectId()} keyed
                 fallback={<p class="empty">Select an available project to browse its files.</p>}>
                 {(projectId) => {
@@ -3953,7 +3978,7 @@ const INSPECTOR_MIN_WIDTH = 240
 const INSPECTOR_MAX_WIDTH = 1600
 const CHAT_MIN_WIDTH = 220
 
-function InspectorPanel(props: { id: bridge.InspectorTab; active: bridge.InspectorTab; lazy?: boolean; children: JSX.Element }) {
+function InspectorPanel(props: { id: bridge.InspectorTab; active: bridge.InspectorTab | 'conversation'; lazy?: boolean; children: JSX.Element }) {
   const shown = () => props.active === props.id
   return (
     <div class="inspector__panel" role="tabpanel" id={`inspector-panel-${props.id}`}
@@ -4243,9 +4268,12 @@ function WorktreeIcon() {
 }
 
 
-const INSPECTOR_TABS: InspectorTabOption[] = [
+const MAIN_TABS: InspectorTabOption[] = [
   { id: 'terminals', label: 'Terminals', enabled: true, icon: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm4 3 3 3-3 3m6 0h4' },
   { id: 'preview', label: 'Preview', enabled: true, icon: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
+]
+
+const INSPECTOR_TABS: InspectorTabOption[] = [
   { id: 'review', label: 'Review', enabled: true, icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 14l3 3 5-5' },
   { id: 'files', label: 'Files', enabled: true, icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z' },
 ]
