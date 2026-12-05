@@ -149,7 +149,7 @@ pub struct RunStepView {
 #[derive(Debug, Clone)]
 pub struct RunView {
     pub run: WorkflowRun,
-    pub recipe: Recipe,
+    pub recipe_name: String,
     pub steps: Vec<RunStepView>,
 }
 
@@ -1610,7 +1610,7 @@ impl TodoStore {
         }
         Ok(Some(RunView {
             run,
-            recipe,
+            recipe_name: recipe.name,
             steps,
         }))
     }
