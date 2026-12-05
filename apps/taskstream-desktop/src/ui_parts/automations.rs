@@ -411,7 +411,7 @@ impl AutomationsPanel {
                         div()
                             .text_sm()
                             .text_color(rgb(0xe5e5e5))
-                            .child(view.recipe_name.clone()),
+                            .child(view.recipe.name.clone()),
                     )
                     .child(
                         div()

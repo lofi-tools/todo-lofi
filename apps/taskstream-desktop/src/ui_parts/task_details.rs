@@ -1,9 +1,13 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::LazyLock;
+
 use gpui::Focusable as _;
 use gpui::{
-    AnyElement, App, AppContext, BoxShadow, ClickEvent, Context, Div, Entity, EventEmitter,
-    InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, StatefulInteractiveElement,
-    Styled, Subscription, Window, deferred, div, hsla, phi, prelude::FluentBuilder, px, relative,
-    rems, rgb, svg,
+    AnyElement, App, AppContext, Bounds, BoxShadow, ClickEvent, Context, Div, Entity, EventEmitter,
+    InteractiveElement, IntoElement, KeyBinding, ParentElement, PathBuilder, Pixels, Render, Rgba,
+    StatefulInteractiveElement, Styled, Subscription, Window, canvas, deferred, div, hsla, phi,
+    point, prelude::FluentBuilder, px, quad, relative, rems, rgb, size, svg,
 };
 use gpui_component::Disableable;
 use gpui_component::Sizable;
@@ -14,9 +18,10 @@ use gpui_component::scroll::ScrollableElement;
 use gpui_component::{Icon, IconName};
 use storage::TaskWithMeta;
 use storage::prelude::{
-    CODING_PHASES, RunNote, RunStepView, RunView, SubtaskCoverage, coverage_summary, run_notes,
-    subtask_coverage,
+    CODING_PHASES, RecipeEdge, RunNote, RunStepView, RunView, SubtaskCoverage, coding_recipes,
+    coverage_summary, run_notes, subtask_coverage,
 };
+use storage::workflow::parse_recipe;
 
 use crate::components::Checkbox;
 use crate::components::{
@@ -58,6 +63,172 @@ fn phase_state(steps: &[RunStepView], node_id: &str) -> PhaseState {
 /// open step per cycle.
 fn current_step(steps: &[RunStepView]) -> Option<&RunStepView> {
     steps.iter().find(|step| !step.task.done)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StepLink {
+    from: usize,
+    to: usize,
+    lane: usize,
+}
+
+fn step_graph_layout(rows: &[&str], edges: &[RecipeEdge]) -> (Vec<usize>, Vec<StepLink>) {
+    let mut links = Vec::new();
+    for (from, node_id) in rows.iter().enumerate() {
+        for edge in edges.iter().filter(|edge| edge.from == *node_id) {
+            let targets = rows.iter().enumerate().filter(|(_, id)| edge.to == **id);
+            let target = targets
+                .clone()
+                .find(|(index, _)| *index > from)
+                .or_else(|| targets.rev().find(|(index, _)| *index < from));
+            if let Some((to, _)) = target {
+                links.push((from, to));
+            }
+        }
+    }
+    links.sort_unstable_by_key(|&(from, to)| (from.min(to), from.max(to), from));
+    links.dedup();
+
+    let mut lane_ends = Vec::new();
+    let mut node_lanes = Vec::with_capacity(rows.len());
+    let mut routed_links: Vec<StepLink> = Vec::with_capacity(links.len());
+    let mut links = links.into_iter().peekable();
+    for row in 0..rows.len() {
+        let free_lane = |lane_ends: &[usize]| {
+            lane_ends
+                .iter()
+                .position(|end| *end <= row)
+                .unwrap_or(lane_ends.len())
+        };
+        let lane = routed_links
+            .iter()
+            .filter(|link| link.from.max(link.to) == row)
+            .map(|link| link.lane)
+            .min()
+            .unwrap_or_else(|| free_lane(&lane_ends));
+        node_lanes.push(lane);
+        let mut preferred_lane = Some(lane);
+        while let Some((from, to)) = links.next_if(|(from, to)| (*from).min(*to) == row) {
+            let lane = preferred_lane
+                .take()
+                .unwrap_or_else(|| free_lane(&lane_ends));
+            let end = from.max(to);
+            if let Some(lane_end) = lane_ends.get_mut(lane) {
+                *lane_end = end;
+            } else {
+                lane_ends.push(end);
+            }
+            routed_links.push(StepLink { from, to, lane });
+        }
+    }
+    (node_lanes, routed_links)
+}
+
+type StepAnchors = Rc<RefCell<Vec<Option<(Bounds<Pixels>, Rgba)>>>>;
+
+struct StepGraph {
+    node_lanes: Vec<usize>,
+    links: Vec<StepLink>,
+    anchors: StepAnchors,
+    width: Pixels,
+}
+
+impl StepGraph {
+    const LANE_WIDTH: f32 = 12.;
+
+    fn new(rows: &[&str], edges: &[RecipeEdge]) -> Self {
+        let (node_lanes, links) = step_graph_layout(rows, edges);
+        let last_lane = node_lanes
+            .iter()
+            .copied()
+            .chain(links.iter().map(|link| link.lane))
+            .max();
+        Self {
+            node_lanes,
+            links,
+            anchors: Rc::new(RefCell::new(vec![None; rows.len()])),
+            width: px(last_lane.map_or(0., |lane| (lane + 1) as f32 * Self::LANE_WIDTH)),
+        }
+    }
+
+    fn anchor(&self, row: usize, color: Rgba) -> impl IntoElement + use<> {
+        let anchors = self.anchors.clone();
+        canvas(
+            move |bounds, _, _| {
+                if let Some(anchor) = anchors.borrow_mut().get_mut(row) {
+                    *anchor = Some((bounds, color));
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .w(self.width)
+        .flex_none()
+        .self_stretch()
+    }
+
+    fn render(self, rows: Vec<AnyElement>) -> Div {
+        // Paint the links together after layout supplies the centers of the rows.
+        div()
+            .relative()
+            .v_flex()
+            .gap_1()
+            .ml_2()
+            .children(rows)
+            .child(
+                canvas(|_, _, _| {}, move |_, (), window, _| self.paint(window))
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+            )
+    }
+
+    fn paint(&self, window: &mut Window) {
+        let anchors = self.anchors.borrow();
+        let lane_center = |bounds: Bounds<Pixels>, lane: usize| {
+            bounds.left() + px((lane as f32 + 0.5) * Self::LANE_WIDTH)
+        };
+        for link in &self.links {
+            let Some((from, _)) = anchors.get(link.from).copied().flatten() else {
+                continue;
+            };
+            let Some((to, _)) = anchors.get(link.to).copied().flatten() else {
+                continue;
+            };
+            let (Some(&source_lane), Some(&target_lane)) =
+                (self.node_lanes.get(link.from), self.node_lanes.get(link.to))
+            else {
+                continue;
+            };
+            let start = point(lane_center(from, source_lane), from.center().y);
+            let end = point(lane_center(to, target_lane), to.center().y);
+            let route = lane_center(from, link.lane);
+            let bend = px(((end.y - start.y).as_f32() / 3.).clamp(-10., 10.));
+            let mut path = PathBuilder::stroke(px(1.25));
+            path.move_to(start);
+            path.curve_to(point(route, start.y + bend), point(route, start.y));
+            path.line_to(point(route, end.y - bend));
+            path.curve_to(end, point(route, end.y));
+            match path.build() {
+                Ok(path) => window.paint_path(path, rgb(0x737373)),
+                Err(error) => tracing::error!(%error, "Failed to draw a workflow connection"),
+            }
+        }
+        for (anchor, &lane) in anchors.iter().zip(&self.node_lanes) {
+            if let Some((bounds, color)) = *anchor {
+                let radius = px(3.);
+                let center = point(lane_center(bounds, lane), bounds.center().y);
+                window.paint_quad(quad(
+                    Bounds::centered_at(center, size(radius * 2., radius * 2.)),
+                    radius,
+                    color,
+                    px(0.),
+                    color,
+                    gpui::BorderStyle::default(),
+                ));
+            }
+        }
+    }
 }
 
 /// Placeholder title for a coding phase that has not materialized yet, kept
@@ -4653,6 +4824,20 @@ impl TaskDetails {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let task_id = task.id;
+        static EDGES: LazyLock<Vec<RecipeEdge>> = LazyLock::new(|| {
+            coding_recipes()
+                .into_iter()
+                .find(|(slug, _)| *slug == "coding-task")
+                .and_then(|(_, recipe)| match parse_recipe(&recipe) {
+                    Ok(recipe) => Some(recipe.edges),
+                    Err(error) => {
+                        tracing::error!(%error, "Failed to read the built-in coding workflow");
+                        None
+                    }
+                })
+                .unwrap_or_default()
+        });
+        let graph = StepGraph::new(&CODING_PHASES, &EDGES);
         let rows: Vec<AnyElement> = CODING_PHASES
             .iter()
             .enumerate()
@@ -4675,6 +4860,7 @@ impl TaskDetails {
                     .py(px(3.))
                     .rounded_md()
                     .when(starts, |this| this.bg(rgb(PANEL_HOVER)))
+                    .child(graph.anchor(index, if starts { rgb(0xd4d4d4) } else { rgb(0x737373) }))
                     .child(
                         div()
                             .text_xs()
@@ -4708,12 +4894,7 @@ impl TaskDetails {
                 row.into_any_element()
             })
             .collect();
-        div()
-            .v_flex()
-            .gap_1()
-            .ml_2()
-            .children(rows)
-            .into_any_element()
+        graph.render(rows).into_any_element()
     }
 
     /// The run's phase steps, rendered as the sub-tasks they are: one row per
@@ -4727,8 +4908,30 @@ impl TaskDetails {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let current_id = current_step(&view.steps).map(|step| step.task.id);
+        let present: std::collections::HashSet<&str> = view
+            .steps
+            .iter()
+            .map(|step| step.node.id.as_str())
+            .collect();
+        let pending: Vec<_> = view
+            .recipe
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.phase.is_some()
+                    && node.role.as_deref() != Some("subtask")
+                    && !present.contains(node.id.as_str())
+            })
+            .collect();
+        let node_ids: Vec<_> = view
+            .steps
+            .iter()
+            .map(|step| step.node.id.as_str())
+            .chain(pending.iter().map(|node| node.id.as_str()))
+            .collect();
+        let graph = StepGraph::new(&node_ids, &view.recipe.edges);
         let mut rows: Vec<AnyElement> = Vec::new();
-        for step in view.steps.iter() {
+        for (index, step) in view.steps.iter().enumerate() {
             let step_id = step.task.id;
             let done = step.task.done;
             let is_current = Some(step_id) == current_id;
@@ -4745,6 +4948,7 @@ impl TaskDetails {
                 .py(px(3.))
                 .rounded_md()
                 .when(is_current, |this| this.bg(rgb(PANEL_HOVER)))
+                .child(graph.anchor(index, color))
                 .child(div().text_xs().text_color(color).child(glyph))
                 .child(
                     div()
@@ -4802,34 +5006,38 @@ impl TaskDetails {
             // The PR step's sub-items: one row per pull request the run opened
             // (decision 25).
             if step.node.id == "merge" && !self.run_pull_requests.is_empty() {
-                rows.push(self.pull_request_rows(view.run.id, cx));
+                rows.push(
+                    div()
+                        .pl(graph.width + px(8.))
+                        .child(self.pull_request_rows(view.run.id, cx))
+                        .into_any_element(),
+                );
             }
 
             // The model can split a step further: those sub-tasks hang off the
             // step, so they nest under its row.
             if let Some(children) = self.step_subtasks.get(&step_id).cloned() {
-                rows.push(self.coding_step_children(&children, cx));
+                rows.push(
+                    div()
+                        .pl(graph.width + px(8.))
+                        .child(self.coding_step_children(&children, cx))
+                        .into_any_element(),
+                );
             }
         }
         // The run's later phases do not exist as steps yet (they materialize
         // only when the previous one completes), so preview them as disabled
         // rows to show where the run is going.
-        let present: std::collections::HashSet<&str> = view
-            .steps
-            .iter()
-            .filter_map(|step| step.node.phase.as_deref())
-            .collect();
         let pull_request_step = acts_as_pull_request_step(&self.run_worktrees, view.run.id);
-        for phase in CODING_PHASES {
-            if present.contains(phase) {
-                continue;
-            }
+        for (index, node) in pending.into_iter().enumerate() {
             // The preview says what the step will actually do: a run with a
             // GitHub remote opens a pull request instead of merging (§6.5).
-            let title = if phase == "merge" && pull_request_step {
-                "Open the pull request"
-            } else {
-                phase_roadmap_title(phase)
+            let title = match node.phase.as_deref() {
+                Some("merge") if pull_request_step => "Open the pull request",
+                Some(phase) if phase == node.id && CODING_PHASES.contains(&phase) => {
+                    phase_roadmap_title(phase)
+                }
+                _ => &node.title,
             };
             rows.push(
                 div()
@@ -4839,6 +5047,7 @@ impl TaskDetails {
                     .px_2()
                     .py(px(3.))
                     .rounded_md()
+                    .child(graph.anchor(view.steps.len() + index, rgb(0x737373)))
                     .child(div().text_xs().text_color(rgb(0x4f4f4f)).child("☐"))
                     .child(
                         div()
@@ -4846,17 +5055,12 @@ impl TaskDetails {
                             .min_w_0()
                             .text_sm()
                             .text_color(rgb(0x7a7a7a))
-                            .child(title),
+                            .child(title.to_owned()),
                     )
                     .into_any_element(),
             );
         }
-        div()
-            .v_flex()
-            .gap_1()
-            .ml_2()
-            .children(rows)
-            .into_any_element()
+        graph.render(rows).into_any_element()
     }
 
     /// The run's open subtasks, with their titles: the merge gate lists them
@@ -6720,6 +6924,69 @@ mod tags_row_tests {
 mod coding_tests {
     use super::*;
     use storage::prelude::RecipeNode;
+
+    #[gpui::test]
+    fn workflow_graph_routes_branches_and_joins_without_linking_adjacent_rows(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let edge = |from: &str, to: &str| RecipeEdge {
+            from: from.into(),
+            to: to.into(),
+            condition_type: "on_result".into(),
+            condition_value: None,
+        };
+        let graph = StepGraph::new(
+            &["start", "left", "right", "join", "unconnected"],
+            &[
+                edge("start", "left"),
+                edge("start", "right"),
+                edge("left", "join"),
+                edge("right", "join"),
+                edge("join", "hidden"),
+            ],
+        );
+        assert_ne!(graph.node_lanes.get(1), graph.node_lanes.get(2));
+        assert_eq!(
+            graph
+                .links
+                .iter()
+                .map(|link| (link.from, link.to))
+                .collect::<Vec<_>>(),
+            [(0, 1), (0, 2), (1, 3), (2, 3)]
+        );
+        let anchors = graph.anchors.clone();
+        let rows = (0..graph.node_lanes.len())
+            .map(|index| {
+                div()
+                    .h_flex()
+                    .items_center()
+                    .child(graph.anchor(index, rgb(0x737373)))
+                    .child(div().h(px(28.)))
+                    .into_any_element()
+            })
+            .collect();
+        cx.add_empty_window()
+            .draw(point(px(0.), px(0.)), size(px(250.), px(250.)), |_, _| {
+                graph.render(rows)
+            });
+        let measured_rows = anchors
+            .borrow()
+            .iter()
+            .flatten()
+            .map(|(bounds, _)| *bounds)
+            .collect::<Vec<_>>();
+        assert_eq!(measured_rows.len(), 5);
+        assert!(
+            measured_rows
+                .iter()
+                .all(|bounds| bounds.size.height > px(0.))
+        );
+        assert!(
+            measured_rows
+                .array_windows()
+                .all(|[previous, next]| previous.bottom() <= next.top())
+        );
+    }
 
     fn feature(title: &str, description: Option<&str>) -> TaskWithMeta {
         let mut meta = phase_step_task(1, "interview", false);

@@ -445,8 +445,10 @@ the model's sub-tasks of a step nested under that step's row.
 Contents (decision #24 — all four are covered):
 
 1. **Steps** — one subtask-styled row per step (`☐ pending / ◐ active / ☑ done`),
-   selected by clicking the title like any other subtask. The **next pending
-   step is highlighted** and carries its forward action on the row: the phase's
+   selected by clicking the title like any other subtask. An unlabeled graph
+   column to the left of the titles aligns one node with each step and draws
+   the recipe's dependency links across graph lanes. It includes pending steps.
+   The **next pending step is highlighted** and carries its forward action on the row: the phase's
    start/resume (compose its prompt) for `interview` and `implement`, the
    approve for `spec` and `review`, the git merge for `merge`. The model's
    sub-tasks nest under the step they belong to, with a `nested run` badge or an
