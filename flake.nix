@@ -452,20 +452,19 @@
           # .../source/libs/acp-client/Cargo.toml". All outputs below build
           # from the full workspace source instead.
           crane = config.extraLib.craneLib;
-          relPath = p: (/. + builtins.unsafeDiscardStringContext "${self.outPath + "${p}"}");
           # The version the binary is built with and the bundles are named
           # after: read from Cargo.toml, the single source of truth (see
           # scripts/version.sh for the non-nix readers of the same field).
-          version = (builtins.fromTOML (builtins.readFile (relPath "/Cargo.toml"))).workspace.package.version;
+          version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
           # `commonCargoSources` drops non-Rust files, but taskstream-desktop embeds its
           # icons via `include_bytes!` and storage embeds its migrations via
           # `include_dir!`, so keep those trees in the build source.
           fullSrc = lib.fileset.toSource {
-            root = (/. + builtins.unsafeDiscardStringContext self.outPath);
+            root = ./.;
             fileset = lib.fileset.unions [
-              (crane.fileset.commonCargoSources (relPath "/"))
-              (relPath "/apps/taskstream-desktop/assets")
-              (relPath "/libs/storage/toasty")
+              (crane.fileset.commonCargoSources ./.)
+              ./apps/taskstream-desktop/assets
+              ./libs/storage/toasty
             ];
           };
           fullDeps = crane.buildDepsOnly {
@@ -490,7 +489,7 @@
           # (`rust.extraDummyScript`); run `nix flake update my-nix` for it.
           rust.extraDummyScript = ''
             rm -rf $out/patched
-            cp -r --no-preserve=ownership ${self.outPath}/patched $out/patched
+            cp -r --no-preserve=ownership ${./patched} $out/patched
           '';
           # rust.toolchain = pkgs.rust-bin.selectLatestNightlyWith (toolchain: toolchain.default.override {
           #   extensions = [ "rust-src" "rust-analyzer" ];
@@ -705,14 +704,14 @@
                   # it copies, and the scripts that render the icon and lay the
                   # .app out.
                   packagingSrc = lib.fileset.toSource {
-                    root = (/. + builtins.unsafeDiscardStringContext self.outPath);
+                    root = ./.;
                     fileset = lib.fileset.unions [
-                      (relPath "/apps/taskstream-desktop/assets/Info.plist")
-                      (relPath "/apps/taskstream-desktop/assets/icons/do-list-app.svg")
-                      (relPath "/scripts/package-macos.sh")
-                      (relPath "/scripts/make-icns.sh")
-                      (relPath "/scripts/icon-grain.py")
-                      (relPath "/scripts/version.sh")
+                      ./apps/taskstream-desktop/assets/Info.plist
+                      ./apps/taskstream-desktop/assets/icons/do-list-app.svg
+                      ./scripts/package-macos.sh
+                      ./scripts/make-icns.sh
+                      ./scripts/icon-grain.py
+                      ./scripts/version.sh
                     ];
                   };
                 in
@@ -771,10 +770,10 @@
                     sha256 = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d";
                   };
                   packagingSrc = lib.fileset.toSource {
-                    root = (/. + builtins.unsafeDiscardStringContext self.outPath);
+                    root = ./.;
                     fileset = lib.fileset.unions [
-                      (relPath "/scripts/package-linux.sh")
-                      (relPath "/apps/taskstream-desktop/assets")
+                      ./scripts/package-linux.sh
+                      ./apps/taskstream-desktop/assets
                     ];
                   };
                 in
