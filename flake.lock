@@ -29,11 +29,11 @@
         "tools": "tools"
       },
       "locked": {
-        "lastModified": 1794692242,
-        "narHash": "sha256-td3Mk/RlADZ+BknjJ+n4A3ovfcxF2NxI0JV+swtcN24=",
+        "lastModified": 1798317849,
+        "narHash": "sha256-sGeDwDsaWe6jcC0GWEtHUqAXEr4KzeML75T9zB+ELS8=",
         "owner": "nmrshll",
         "repo": "nix-utils",
-        "rev": "1c7da0c6b60d8c8d106edbdbda2e4ad62d465be7",
+        "rev": "cb0c8e7f0d9999724b829696164739b568bd5bf9",
         "type": "github"
       },
       "original": {
