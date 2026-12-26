@@ -146,3 +146,44 @@ If no reliable good revision is available, report that limit.
 Follow explicit requests for different checks and preserve live-agent
 and native-window gates. See `apps/shepherd/README.md` for details.
 <!-- my-nix:agents-fragment:end test-sharding -->
+
+<!-- my-nix:agents-fragment:start astro -->
+## Astro
+
+Keep static content in Astro components. Hydrate only interactive islands
+and choose a client directive based on when the interaction is needed.
+<!-- my-nix:agents-fragment:end astro -->
+
+<!-- my-nix:agents-fragment:start flawless-ui-ux -->
+## Web interface design
+
+For UI design and review, use the flawless-ui-ux skill in
+`.agents/skills/flawless-ui-ux/SKILL.md` or its installed global copy.
+The project development shell provides the `flawless-ui-ux` CLI.
+<!-- my-nix:agents-fragment:end flawless-ui-ux -->
+
+<!-- my-nix:agents-fragment:start project-cache -->
+## Temporary files and cleanup
+
+Keep temporary files, build caches and reproducible downloads under `<repo>/.cache/`. Redirect tools that default to shared caches there when possible.
+
+Whenever a script creates files that can be regenerated, rebuilt or downloaded again unattended, add a corresponding cleanup action to `myDevShell.cleanups` in the same change. Remove only project-owned, recoverable files. Preserve user edits, unsynced assets and anything without a verified restore path.
+<!-- my-nix:agents-fragment:end project-cache -->
+
+<!-- my-nix:agents-fragment:start solidjs -->
+## SolidJS
+
+In Solid components, preserve reactive prop reads and use signals and
+memos for state and derived values. Follow the SolidJS guide in Stageshow
+for animated scenes.
+<!-- my-nix:agents-fragment:end solidjs -->
+
+<!-- my-nix:agents-fragment:start ui -->
+## UI implementation
+
+Follow the target application's renderer and design system. In shared
+UI skills, HTML, CSS and JSX examples illustrate browser implementations.
+For native views, use the toolkit's controls, layout, focus management,
+accessibility semantics and motion preferences. Check the result in
+the target application.
+<!-- my-nix:agents-fragment:end ui -->

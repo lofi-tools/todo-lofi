@@ -80,13 +80,16 @@
       };
     in {
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
-      imports = lib.flatten [
+      imports = with inputs.my-nix.modules; lib.flatten [
         (attrValues inputs.my-nix.flakeModuleGroups.essentials)
-        inputs.my-nix.flakeModules.rust
-        inputs.my-nix.flakeModules.web
-        (inputs.my-nix.flakeModules.referenceDocs or { })
+        rust.gpui
+        web.astro
+        web.solidjs
+        web.playwright
+        referenceDocs
         (inputs.my-nix.lib.findFlakePartFilesRec ./.)
       ];
+      web.playwright.browser = "chrome";
       aiSkills.agentsMd.fragments.test-sharding = ''
         ## Routine test selection
 
@@ -136,9 +139,7 @@
             pkgs.dbus
           ];
 
-          # Node + pnpm supply the web design system under libs/ and its Astro
-          # showcase under demos/ (see docs/spec/web-design-system-spec.md).
-          devDeps = [ pkgs.cargo-nextest pkgs.cargo-tauri pkgs.cargo-watch pkgs.nodejs_22 pkgs.pnpm ];
+          devDeps = [ pkgs.cargo-tauri pkgs.cargo-watch ];
 
           # The macOS bundle's Info.plist is checked in at
           # apps/taskstream-desktop/assets/Info.plist and its assembly recipe (icon,
@@ -516,7 +517,7 @@
               shepherd-ui = { dir = "apps/shepherd/ui"; port = 1435; };
             };
           };
-          myDevShell.buildInputs = buildDeps ++ devDeps ++ (attrValues scripts);
+          myDevShell.buildInputs = devDeps ++ (attrValues scripts);
           myDevShell.shellHooks = { };
           myDevShell.cleanups.icons.script = ''rm -f target/debug/taskstream.app/Contents/Resources/taskstream.icns'';
           myDevShell.cleanups.shepherd-migration-backups.script = ''
@@ -815,7 +816,6 @@
                 };
             };
         };
-    } // lib.optionalAttrs (inputs.my-nix.flakeModules ? referenceDocs) {
       inherit referenceRepos;
       referenceDocs.decisionsDirectory = "docs/reference-docs";
     });
