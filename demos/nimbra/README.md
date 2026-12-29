@@ -19,9 +19,15 @@ nimbra --compare
 ```
 
 The comparison waits for fonts and layout, captures the desktop WKWebView,
-and exits. The 992 × 617 point window needs a 2× display for the supplied
-1984 × 1234 fixture. Pass a PNG path after `--compare` to override
-`fixtures/inbox.png`. The app uses that image only for measurement.
+and exits. The window opens at 1320 × 821 points. AppKit draws the rounded
+corners, shadow and window buttons outside the WebKit capture. Inspect those
+in the running app.
+
+The raw capture retains the display resolution. For the original 1984 × 1234
+fixture, the comparison resizes a copy of the default 1× or 2× capture.
+The diff includes changes in text sizing and the absence of the native frame.
+Pass a PNG path after `--compare` to use a different reference, such as a
+previous raw capture at the same resolution.
 
 Check `.cache/nimbra/actual.png` and `.cache/nimbra/diff.png`. The latter
 shows absolute channel differences amplified fourfold. The terminal prints

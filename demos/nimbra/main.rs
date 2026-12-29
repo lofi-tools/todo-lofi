@@ -7,13 +7,22 @@ use dioxus::{
 #[cfg(target_os = "macos")]
 mod capture;
 
+const WINDOW_SIZE: LogicalSize<u32> = LogicalSize::new(1320, 821);
+
 fn main() {
-    let size = LogicalSize::new(992., 617.);
     let window = WindowBuilder::new()
         .with_title("Nimbra")
-        .with_decorations(false)
-        .with_inner_size(size)
-        .with_min_inner_size(size);
+        .with_inner_size(WINDOW_SIZE)
+        .with_min_inner_size(LogicalSize::new(1040., 640.));
+    #[cfg(target_os = "macos")]
+    let window = {
+        use desktop::{LogicalPosition, tao::platform::macos::WindowBuilderExtMacOS};
+        window
+            .with_title_hidden(true)
+            .with_titlebar_transparent(true)
+            .with_fullsize_content_view(true)
+            .with_traffic_light_inset(LogicalPosition::new(17., 36.))
+    };
     LaunchBuilder::desktop()
         .with_cfg(Config::new().with_window(window))
         .launch(App);
@@ -21,6 +30,8 @@ fn main() {
 
 fn stylesheet() -> String {
     let mut css = include_str!("screen.css").to_owned();
+    #[cfg(target_os = "macos")]
+    css.push_str("main { --window-controls: 86px; }");
     for (family, weight, font) in [
         (
             "Geist",
@@ -110,21 +121,6 @@ fn App() -> Element {
             if sidebar() {
                 aside {
                     header {
-                        button {
-                            class: "red",
-                            aria_label: "Close",
-                            onclick: |_| desktop::window().close(),
-                        }
-                        button {
-                            class: "yellow",
-                            aria_label: "Minimize",
-                            onclick: |_| desktop::window().set_minimized(true),
-                        }
-                        button {
-                            class: "green",
-                            aria_label: "Zoom",
-                            onclick: |_| desktop::window().toggle_maximized(),
-                        }
                         button {
                             class: "toggle",
                             aria_label: "Hide sidebar",

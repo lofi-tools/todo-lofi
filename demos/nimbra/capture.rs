@@ -54,15 +54,34 @@ fn measure(snapshot: &NSImage, reference: &Path) -> Result<()> {
     std::fs::create_dir_all(output)?;
     let bytes = png.to_vec();
     std::fs::write(output.join("actual.png"), &bytes)?;
-    let mut actual = image::load_from_memory(&bytes)?.to_rgb8();
-    if actual.dimensions() != expected.dimensions() {
+    let actual = image::load_from_memory(&bytes)?.to_rgb8();
+    // Keep the native-resolution capture for inspection. Only normalize the
+    // comparison buffer for the supplied fixture at the app's initial size.
+    let mut actual = if actual.dimensions() == expected.dimensions() {
+        actual
+    } else if expected.dimensions() == (1984, 1234)
+        && [1, 2].into_iter().any(|scale| {
+            actual.dimensions()
+                == (
+                    crate::WINDOW_SIZE.width * scale,
+                    crate::WINDOW_SIZE.height * scale,
+                )
+        })
+    {
+        image::imageops::resize(
+            &actual,
+            expected.width(),
+            expected.height(),
+            image::imageops::FilterType::Triangle,
+        )
+    } else {
         return Err(format!(
             "capture {:?} differs in size from reference {:?}",
             actual.dimensions(),
             expected.dimensions()
         )
         .into());
-    }
+    };
     let mut total = 0u64;
     let mut different = 0u64;
     for (pixel, target) in actual.pixels_mut().zip(expected.pixels()) {
