@@ -2,7 +2,7 @@
   # inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/c7def046b9a883d46974757852106483d741586f";
   inputs.parts.url = "github:hercules-ci/flake-parts";
-  inputs.my-nix = { url = "github:nmrshll/nix-utils"; inputs.nixpkgs.follows = "nixpkgs"; inputs.fp.follows = "parts"; };
+  inputs.my-nix = { url = "github:nmrshll/my-nix"; inputs.nixpkgs.follows = "nixpkgs"; inputs.fp.follows = "parts"; };
   # inputs.exo.url = "github:exo-explore/exo";
 
   # nixConfig = {
@@ -15,6 +15,12 @@
     with builtins;
     let
       referenceRepos = {
+        bb.tags = [ "coding-agents" "desktop" "web" "electron" "typescript" "orchestration" ];
+        bb.origins = {
+          home.url = "https://getbb.app/";
+          repo.url = "https://github.com/get-bb/bb";
+        };
+        herdr.tags = [ "coding-agents" "tui" "rust" "terminal" ];
         herdr.origins = {
           home.url = "https://herdr.dev";
           repo.url = "https://github.com/herdrdev/herdr";
@@ -23,6 +29,7 @@
             discovery = { type = "checkout"; path = "docs/next/website/src/content/docs"; };
           };
         };
+        herdr-app.tags = [ "coding-agents" "desktop" "rust" "gpui" "terminal" "extensions" ];
         herdr-app.origins = {
           repo.url = "https://github.com/herdrdev/herdr-app";
           docs = {
@@ -30,6 +37,7 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        herdr-core.tags = [ "coding-agents" "headless" "rust" "terminal" ];
         herdr-core.origins = {
           repo.url = "https://github.com/herdrdev/herdr-core";
           docs = {
@@ -37,6 +45,7 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        komet.tags = [ "coding-agents" "desktop" "rust" "gpui" "terminal" "orchestration" ];
         komet.origins = {
           home.url = "https://komet-eight.vercel.app";
           repo.url = "https://github.com/jomvick/komet";
@@ -45,6 +54,13 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        mastra.tags = [ "coding-agents" "orchestration" "typescript" ];
+        mastra.origins = {
+          home.url = "https://mastra.ai/factory";
+          repo.url = "https://github.com/mastra-ai/mastra";
+          docs.url = "https://mastra.ai/docs";
+        };
+        nimbra.tags = [ "email" "desktop" "rust" "gpui" ];
         nimbra.origins = {
           repo.url = "https://github.com/nimbra-mail/desktop";
           docs = {
@@ -52,6 +68,7 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        orca.tags = [ "coding-agents" "desktop" "electron" "typescript" "orchestration" "terminal" ];
         orca.origins = {
           home.url = "https://orca.dev";
           repo.url = "https://github.com/stablyai/orca";
@@ -60,6 +77,7 @@
             discovery = { type = "checkout"; path = "docs/site/content/docs"; };
           };
         };
+        pandacode.tags = [ "coding-agents" "desktop" "rust" "tauri" "typescript" "terminal" "orchestration" ];
         pandacode.origins = {
           home.url = "https://pandacode.bambooed.ai";
           repo.url = "https://github.com/aicodeking/pandacode";
@@ -68,6 +86,7 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        pi.tags = [ "coding-agents" "tui" "typescript" "terminal" "extensions" ];
         pi.origins = {
           home.url = "https://pi.dev";
           repo.url = "https://github.com/earendil-works/pi";
@@ -76,6 +95,7 @@
             discovery = { type = "checkout"; path = "packages/coding-agent/docs"; };
           };
         };
+        traycer.tags = [ "coding-agents" "desktop" "electron" "typescript" "orchestration" ];
         traycer.origins = {
           home.url = "https://traycer.ai";
           repo.url = "https://github.com/traycerai/traycer";

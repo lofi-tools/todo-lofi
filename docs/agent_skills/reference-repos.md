@@ -4,8 +4,9 @@ description: Inspect Taskstream's configured reference repositories when using t
 ---
 
 Resolve reference names using `referenceRepos` in the repository root's `flake.nix`.
-The list is the source of truth for names and URLs; `checkout-references --list`
-prints the same mapping without downloading anything.
+Run `refs list` in the Nix dev shell to see names, repository URLs and tags.
+Repeat `--tag` to require all supplied tags, for example `refs list --tag desktop --tag gpui`.
+`checkout-references --list` prints the name and URL mapping without downloading anything.
 
 From the Taskstream repository, run `checkout-references <name>` in its Nix dev
 shell to download a missing reference, or `checkout-references` for all references.

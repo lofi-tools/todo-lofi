@@ -1,5 +1,8 @@
 # Reference projects
 
+Run `refs list --tag coding-agents` for the full registry of coding-agent projects.
+The comparisons below cover the five projects reviewed here.
+
 Feature notes for the checkouts under `.cache/checkout/`, taken from the code and
 docs in each checkout. Per-app pages live in [`by-app/`](./by-app/); the desktop
 apps are also compared feature by feature in [`by-feature/`](./by-feature/).
