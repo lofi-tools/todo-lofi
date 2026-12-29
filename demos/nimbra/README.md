@@ -9,6 +9,7 @@ nimbra
 
 The sample inbox opens on the Q4 launch plan. Press / to search, select Unread
 to filter, use the arrows to step through messages, or choose All inboxes to reset.
+Press Control-Q to quit, including while typing in the search field.
 Only the launch thread has a full message body. The other messages show previews.
 Mail actions and attachment controls are visual examples with no backend.
 

@@ -128,17 +128,30 @@ fn App() -> Element {
         .rev()
         .find(|index| Some(*index) < current);
     let next = matches.iter().copied().find(|index| Some(*index) > current);
-    use_effect(|| {
-        document::eval(
+    use_future(|| async {
+        let shortcuts = document::eval(
             r#"
-            document.addEventListener('keydown', event => {
-                if (event.key === '/' && event.target.tagName !== 'INPUT') {
-                    event.preventDefault();
-                    document.querySelector('input')?.focus();
+            await new Promise(resolve => {
+                function handleShortcut(event) {
+                    if (event.isComposing || event.altKey || event.metaKey || event.shiftKey) return;
+                    if (event.ctrlKey && event.key.toLowerCase() === 'q') {
+                        event.preventDefault();
+                        document.removeEventListener('keydown', handleShortcut);
+                        resolve();
+                    } else if (!event.ctrlKey && event.key === '/' && event.target.tagName !== 'INPUT') {
+                        event.preventDefault();
+                        document.querySelector('input')?.focus();
+                    }
                 }
+                document.addEventListener('keydown', handleShortcut);
             });
+            return null;
         "#,
         );
+        match shortcuts.join::<()>().await {
+            Ok(()) => desktop::window().close(),
+            Err(error) => eprintln!("Nimbra keyboard shortcuts failed: {error}"),
+        }
     });
     rsx! {
         style { "{css}" }
