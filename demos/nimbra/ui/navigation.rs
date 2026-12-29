@@ -141,3 +141,135 @@ pub fn Banner(
         }
     }
 }
+
+#[component]
+pub fn Tooltip(label: String, icon: &'static str, onclick: EventHandler<MouseEvent>) -> Element {
+    let mut dismissed = use_signal(|| false);
+    rsx! {
+        span {
+            class: "tooltip",
+            onmouseenter: move |_| dismissed.set(false),
+            onkeydown: move |event| {
+                if event.key() == Key::Escape {
+                    dismissed.set(true);
+                }
+            },
+            button {
+                r#type: "button",
+                class: "action ghost",
+                aria_label: "{label}",
+                onfocus: move |_| dismissed.set(false),
+                onclick: move |event| {
+                    dismissed.set(true);
+                    onclick.call(event);
+                },
+                Icon { name: icon }
+            }
+            if !dismissed() {
+                span { role: "tooltip", "{label}" }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Popover(id: String, label: String, icon: &'static str, children: Element) -> Element {
+    rsx! {
+        FloatingPanel {
+            id,
+            label,
+            icon,
+            menu: false,
+            {children}
+        }
+    }
+}
+
+#[component]
+pub fn ActionMenu(id: String, label: String, children: Element) -> Element {
+    rsx! {
+        FloatingPanel {
+            id,
+            label,
+            icon: "chevron-down",
+            menu: true,
+            {children}
+        }
+    }
+}
+
+#[component]
+pub fn MenuItem(label: String, icon: &'static str, onclick: EventHandler<MouseEvent>) -> Element {
+    rsx! {
+        button {
+            r#type: "button",
+            role: "menuitem",
+            tabindex: "-1",
+            onclick,
+            Icon { name: icon }
+            "{label}"
+        }
+    }
+}
+
+#[component]
+fn FloatingPanel(
+    id: String,
+    label: String,
+    icon: &'static str,
+    menu: bool,
+    children: Element,
+) -> Element {
+    let role = if menu { "menu" } else { "dialog" };
+    let mut failed = use_signal(|| false);
+    let panel_id = id.clone();
+    rsx! {
+        button {
+            r#type: "button",
+            class: "action",
+            id: "{id}-trigger",
+            aria_haspopup: role,
+            "popovertarget": "{id}",
+            "{label}"
+            Icon { name: icon }
+        }
+        div {
+            id: "{id}",
+            class: "floating-panel",
+            role,
+            aria_label: "{label}",
+            "popover": "auto",
+            onmounted: move |_| {
+                let id = panel_id.clone();
+                async move {
+                    if let Err(error) = bind_panel(id).await {
+                        eprintln!("Could not position popover: {error}");
+                        failed.set(true);
+                    }
+                }
+            },
+            if !menu {
+                div { class: "floating-heading",
+                    strong { "{label}" }
+                    button {
+                        r#type: "button",
+                        aria_label: "Close {label}",
+                        "popovertarget": "{id}",
+                        "popovertargetaction": "hide",
+                        Icon { name: "plus" }
+                    }
+                }
+            }
+            {children}
+        }
+        if failed() {
+            span { role: "alert", "Could not initialize {label}." }
+        }
+    }
+}
+
+async fn bind_panel(id: String) -> Result<(), document::EvalError> {
+    let command = document::eval(include_str!("popover.js"));
+    command.send(id)?;
+    command.join().await
+}

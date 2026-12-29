@@ -51,7 +51,7 @@ Switching panels preserves your edits until you close the gallery.
 All examples use local sample data.
 
 - **Digest** shows text fields, selection controls, a live preview and grouped actions.
-- **Review** tracks progress across nine messages. Filter by status and change the page size.
+- **Review** tracks progress across nine messages. Filter by status, mark a page at once, inspect senders and reset the page size.
 - **Table** sorts by sender or subject. Stars stay with their messages. Select a subject to open a preview and press Escape to return.
 - **Labels** accepts a new label with Enter or Add. Choose a color and limit the visible labels in the preview.
 - **Reminders** lets you choose a preset or enter a local date and time. Update the preview and undo it without scheduling a notification.
@@ -65,6 +65,11 @@ Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+Review uses keyboard navigation inspired by [Ark UI Menu](https://ark-ui.com/docs/components/menu)
+and [Astryx DropdownMenu](https://github.com/meta/astryx/blob/main/packages/core/src/DropdownMenu/DropdownMenu.tsx).
+The sender list pairs its trigger with a close control as in [Park UI Popover](https://park-ui.com/docs/components/popover).
+The reset action shows its label on hover and focus as in [Ark UI Tooltip](https://ark-ui.com/docs/components/tooltip).
 
 Reminders combines the labeled inputs of [Ark UI Date Picker](https://ark-ui.com/docs/components/date-picker)
 with the whole-card selection pattern from [Astryx SelectableCard](https://github.com/meta/astryx/blob/main/packages/core/src/SelectableCard/SelectableCard.tsx).

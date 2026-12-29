@@ -1,11 +1,11 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
-    AccordionItem, Avatar, AvatarGroup, Badge, Banner, Button, ButtonGroup, ButtonVariant, Card,
-    Checkbox, DateField, DescriptionList, Dialog, DialogTrigger, Divider, EmptyState, Fieldset,
-    Icon, KeyChord, Notice, NumberInput, Pagination, Progress, Radio, SegmentedControl, Select,
-    SelectableCard, Slider, SortDirection, SortHeader, Status, SwatchPicker, Switch, TabItem,
-    Table, Tabs, TagGroup, TagsInput, TextArea, TextField, TimeField, Toast, ToggleButton, Tone,
-    Toolbar,
+    AccordionItem, ActionMenu, Avatar, AvatarGroup, Badge, Banner, Button, ButtonGroup,
+    ButtonVariant, Card, Checkbox, DateField, DescriptionList, Dialog, DialogTrigger, Divider,
+    EmptyState, Fieldset, Icon, KeyChord, MenuItem, Notice, NumberInput, Pagination, Popover,
+    Progress, Radio, SegmentedControl, Select, SelectableCard, Slider, SortDirection, SortHeader,
+    Status, SwatchPicker, Switch, TabItem, Table, Tabs, TagGroup, TagsInput, TextArea, TextField,
+    TimeField, Toast, ToggleButton, Tone, Toolbar, Tooltip,
 };
 
 #[component]
@@ -378,6 +378,7 @@ fn Review() -> Element {
         .iter()
         .skip((current - 1) * page_size())
         .take(page_size());
+    let indices: Vec<_> = visible.clone().map(|(index, _)| *index).collect();
     let senders = visible
         .clone()
         .map(|(_, mail)| mail.sender)
@@ -386,7 +387,33 @@ fn Review() -> Element {
     rsx! {
         div { class: "examples-grid",
             Card {
-                h2 { "Message review" }
+                div { class: "review-heading",
+                    h2 { "Message review" }
+                    if !indices.is_empty() {
+                        ActionMenu { id: "review-actions", label: "Page actions",
+                            for (label, icon, mark) in [("Mark reviewed", "check", true), ("Mark pending", "clock", false)] {
+                                MenuItem {
+                                    label,
+                                    icon,
+                                    onclick: {
+                                        let indices = indices.clone();
+                                        move |_| {
+                                            let mut reviewed = reviewed.write();
+                                            for index in &indices {
+                                                if mark {
+                                                    reviewed.insert(*index);
+                                                } else {
+                                                    reviewed.remove(index);
+                                                }
+                                            }
+                                            page.set(current);
+                                        }
+                                    },
+                                }
+                            }
+                        }
+                    }
+                }
                 SegmentedControl {
                     name: "review-filter",
                     label: "Review status",
@@ -430,7 +457,17 @@ fn Review() -> Element {
                 }
             }
             Card {
-                h2 { "Progress and paging" }
+                div { class: "review-heading",
+                    h2 { "Progress and paging" }
+                    Tooltip {
+                        label: "Reset to four messages per page",
+                        icon: "refresh-cw",
+                        onclick: move |_| {
+                            page_size.set(4);
+                            page.set(1);
+                        },
+                    }
+                }
                 Progress {
                     label: "Messages reviewed",
                     value: reviewed.read().len(),
@@ -449,7 +486,21 @@ fn Review() -> Element {
                 if !matches.is_empty() {
                     Divider {}
                     div { class: "example-row",
-                        "Senders on this page"
+                        Popover {
+                            id: "review-senders",
+                            label: "Senders on this page",
+                            icon: "users",
+                            for &(index, mail) in visible.clone() {
+                                div { class: "example-row", key: "{index}",
+                                    Avatar {
+                                        initials: mail.initials,
+                                        color: mail.color,
+                                        compact: true,
+                                    }
+                                    "{mail.sender}"
+                                }
+                            }
+                        }
                         AvatarGroup { label: senders,
                             for &(index, mail) in visible.clone() {
                                 Avatar {

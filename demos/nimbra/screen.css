@@ -286,3 +286,10 @@ main.gallery {
   gap: 15px;
   min-width: 0;
 }
+.gallery .review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}

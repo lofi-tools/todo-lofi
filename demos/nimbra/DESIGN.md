@@ -101,6 +101,9 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | DateField, TimeField | Pass a local date (`YYYY-MM-DD`) or time (`HH:MM`). The native editor uses the system locale. An empty value indicates an incomplete field. |
 | SelectableCard | Provide a label, description and checked state. Set the same `radio_group` on mutually exclusive options inside a Fieldset. Omit it for independent checkboxes. |
 | Toast | Place near the affected content. Supply a status message, action and dismiss handler. The caller controls its lifetime so an undo action can stay available. |
+| ActionMenu, MenuItem | Give the menu a unique ID and visible label. Supply MenuItem actions. Use arrow keys, Home and End to move between actions. Escape dismisses the menu. |
+| Popover | Supply a unique ID, icon, label and supplementary content. Close with the close button, Escape or an outside click. |
+| Tooltip | Give an icon action a short label. It serves as the accessible name and appears on hover or keyboard focus. |
 | Banner | Pair an icon and title with explanatory text. Enable dismissal for optional information. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |

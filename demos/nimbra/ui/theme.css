@@ -1034,3 +1034,81 @@
 :where(.nimbra) .toast > .icon-button:last-child .icon {
   transform: rotate(45deg);
 }
+
+:where(.nimbra) .floating-panel,
+:where(.nimbra) .tooltip [role="tooltip"] {
+  margin: 0;
+  background: var(--surface);
+  color: var(--paper);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 26px #0006;
+}
+:where(.nimbra) .floating-panel {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  height: auto;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 14px;
+  min-width: min(230px, calc(100vw - 16px));
+  border-radius: var(--radius-card);
+}
+:where(.nimbra) .floating-panel:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-row);
+}
+:where(.nimbra) .floating-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+:where(.nimbra) .floating-heading button {
+  padding: 5px;
+  color: var(--text);
+}
+:where(.nimbra) .floating-heading .icon {
+  transform: rotate(45deg);
+}
+:where(.nimbra) .floating-panel[role="menu"] {
+  padding: 5px;
+  gap: 2px;
+  min-width: min(186px, calc(100vw - 16px));
+}
+:where(.nimbra) .floating-panel [role="menuitem"] {
+  gap: var(--space-row);
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+}
+:where(.nimbra) .floating-panel [role="menuitem"]:is(:hover, :focus-visible) {
+  background: var(--selected);
+}
+:where(.nimbra) .floating-panel [role="menuitem"] .icon {
+  color: var(--text);
+}
+:where(.nimbra) .tooltip {
+  position: relative;
+  display: inline-flex;
+}
+:where(.nimbra) .tooltip .action {
+  padding: 0 8px;
+}
+:where(.nimbra) .tooltip [role="tooltip"] {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: min(240px, 80vw);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+:where(.nimbra) .tooltip:hover [role="tooltip"],
+:where(.nimbra) .tooltip button:focus-visible + [role="tooltip"] {
+  display: block;
+}
