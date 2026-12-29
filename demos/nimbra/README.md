@@ -46,13 +46,21 @@ Both licenses are included in `ui/assets`.
 
 The [design system](DESIGN.md) lives in the local `nimbra-ui` workspace member.
 Run `nimbra --components` for an interactive sample digest with local preview,
-disabled states and reset. It does not read or send mail.
+disabled states and reset. Scroll down to Message review to mark sample messages,
+filter by status and change the page size. Progress covers all nine messages.
+The gallery keeps changes in memory and never reads or sends real mail.
 
 Use `ui/ui.rs` and `ui/controls.rs` for component APIs and `ui/theme.css` for tokens and component
 styles. Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+The review example draws on [Ark UI pagination](https://ark-ui.com/docs/components/pagination)
+and [slider](https://ark-ui.com/docs/components/slider) for caller-owned values,
+[Park UI progress](https://park-ui.com/docs/components/progress) for a visible count
+alongside the bar, and the [Astryx segmented control](https://github.com/meta/astryx/blob/main/packages/core/src/SegmentedControl/SegmentedControl.tsx)
+for single selection in a labeled radio group.
 
 - [Ark UI Accordion](https://ark-ui.com/docs/components/accordion),
   [Toggle Group](https://ark-ui.com/docs/components/toggle-group),

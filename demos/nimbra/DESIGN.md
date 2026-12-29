@@ -77,6 +77,13 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | Radio | Share a name inside a labeled fieldset and select by value. |
 | Card, Divider | Group related content and separate sections. |
 | Badge, Notice | Use a badge for short metadata and a status notice for live feedback. |
+| SegmentedControl | Supply a unique group name, accessible label and distinct option strings. Bind the value to one of the options. |
+| Pagination | Use one-based page numbers. Zero pages hides the navigation. Reset the page when filtering. |
+| Slider | Supply whole-number bounds and update the controlled value on input. |
+| Progress | Pass the completed count and total. Both stay visible alongside the bar. |
+| AvatarGroup | Supply a group label naming the people shown by the decorative avatars. |
+| EmptyState | Describe why the list is empty and how to get results when applicable. |
+| Kbd | Show the key for an existing shortcut. The host handles the key event. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
 | IconButton | Supply a label, icon and click handler. Disable unavailable actions. |

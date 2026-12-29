@@ -193,3 +193,124 @@ pub fn Notice(children: Element) -> Element {
         div { class: "notice", role: "status", {children} }
     }
 }
+
+#[component]
+pub fn SegmentedControl(
+    name: String,
+    label: String,
+    options: Vec<String>,
+    value: String,
+    onchange: EventHandler<String>,
+) -> Element {
+    rsx! {
+        div { class: "segments", role: "radiogroup", aria_label: label,
+            for option in options {
+                label { key: "{option}",
+                    input {
+                        r#type: "radio",
+                        name: "{name}",
+                        value: "{option}",
+                        checked: option == value,
+                        onchange: move |event| onchange.call(event.value()),
+                    }
+                    span { "{option}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Slider(
+    label: String,
+    min: usize,
+    max: usize,
+    value: usize,
+    #[props(default)] disabled: bool,
+    oninput: EventHandler<usize>,
+) -> Element {
+    let max = max.max(min);
+    let value = value.clamp(min, max);
+    rsx! {
+        label { class: "scale",
+            span { "{label}" }
+            span { "{value}" }
+            input {
+                aria_label: label,
+                r#type: "range",
+                min: "{min}",
+                max: "{max}",
+                value: "{value}",
+                disabled: disabled || min == max,
+                oninput: move |event| match event.value().parse() {
+                    Ok(value) => oninput.call(value),
+                    Err(error) => eprintln!("Invalid slider value: {error}"),
+                },
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Progress(label: String, value: usize, max: usize) -> Element {
+    let value = value.min(max);
+    let limit = max.max(1);
+    rsx! {
+        div { class: "scale",
+            span { "{label}" }
+            span { "{value} / {max}" }
+            progress { aria_label: label, value: "{value}", max: "{limit}" }
+        }
+    }
+}
+
+#[component]
+pub fn Pagination(
+    label: String,
+    page: usize,
+    pages: usize,
+    onchange: EventHandler<usize>,
+) -> Element {
+    if pages == 0 {
+        return rsx! {};
+    }
+    let page = page.clamp(1, pages);
+    rsx! {
+        nav { class: "pagination", aria_label: label,
+            crate::IconButton {
+                label: "Previous page",
+                icon: "chevron-left",
+                disabled: page == 1,
+                onclick: move |_| onchange.call(page - 1),
+            }
+            span { aria_live: "polite", "Page {page} of {pages}" }
+            crate::IconButton {
+                label: "Next page",
+                icon: "chevron-right",
+                disabled: page == pages,
+                onclick: move |_| onchange.call(page.saturating_add(1)),
+            }
+        }
+    }
+}
+
+#[component]
+pub fn AvatarGroup(label: String, children: Element) -> Element {
+    rsx! {
+        div { class: "avatar-group", role: "img", aria_label: label, {children} }
+    }
+}
+
+#[component]
+pub fn EmptyState(children: Element) -> Element {
+    rsx! {
+        div { class: "empty", role: "status", {children} }
+    }
+}
+
+#[component]
+pub fn Kbd(children: Element) -> Element {
+    rsx! {
+        kbd { {children} }
+    }
+}

@@ -1,7 +1,8 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
-    Badge, Button, ButtonVariant, Card, Checkbox, Divider, Icon, Notice, Radio, Select, Switch,
-    TextArea, TextField, Toolbar,
+    Avatar, AvatarGroup, Badge, Button, ButtonVariant, Card, Checkbox, Divider, EmptyState, Icon,
+    Notice, Pagination, Progress, Radio, SegmentedControl, Select, Slider, Switch, TextArea,
+    TextField, Toolbar,
 };
 
 #[component]
@@ -21,7 +22,7 @@ pub fn Gallery() -> Element {
             }
             div { class: "examples",
                 h1 { "Nimbra components" }
-                p { "Try the controls with a sample mail digest. Changes stay in this preview." }
+                p { "Try the digest settings and review sample messages. Changes stay in this preview." }
                 div { class: "examples-grid",
                     Card {
                         h2 { "Text and selection" }
@@ -122,6 +123,117 @@ pub fn Gallery() -> Element {
                                 }
                                 if !note.read().is_empty() {
                                     p { "{note}" }
+                                }
+                            }
+                        }
+                    }
+                }
+                Review {}
+            }
+        }
+    }
+}
+
+#[component]
+fn Review() -> Element {
+    let mut reviewed = use_signal(std::collections::BTreeSet::<usize>::new);
+    let mut filter = use_signal(|| String::from("All"));
+    let mut page_size = use_signal(|| 4usize);
+    let mut page = use_signal(|| 1usize);
+    let filter_value = filter();
+    let matches: Vec<_> = crate::MAIL
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| match filter_value.as_str() {
+            "Pending" => !reviewed.read().contains(index),
+            "Reviewed" => reviewed.read().contains(index),
+            _ => true,
+        })
+        .collect();
+    let pages = matches.len().div_ceil(page_size());
+    let current = page().min(pages).max(1);
+    let visible = matches
+        .iter()
+        .skip((current - 1) * page_size())
+        .take(page_size());
+    let senders = visible
+        .clone()
+        .map(|(_, mail)| mail.sender)
+        .collect::<Vec<_>>()
+        .join(", ");
+    rsx! {
+        div { class: "examples-grid",
+            Card {
+                h2 { "Message review" }
+                SegmentedControl {
+                    name: "review-filter",
+                    label: "Review status",
+                    options: vec!["All".into(), "Pending".into(), "Reviewed".into()],
+                    value: filter_value,
+                    onchange: move |value| {
+                        filter.set(value);
+                        page.set(1);
+                    },
+                }
+                if matches.is_empty() {
+                    EmptyState {
+                        if filter() == "Pending" {
+                            "All messages reviewed."
+                        } else {
+                            "Mark a message in All to see it here."
+                        }
+                    }
+                } else {
+                    for &(index, mail) in visible.clone() {
+                        Checkbox {
+                            key: "{index}",
+                            checked: reviewed.read().contains(&index),
+                            label: mail.subject,
+                            onchange: move |checked: bool| {
+                                if checked {
+                                    reviewed.write().insert(index);
+                                } else {
+                                    reviewed.write().remove(&index);
+                                }
+                                page.set(current);
+                            },
+                        }
+                    }
+                    Pagination {
+                        label: "Review messages",
+                        page: current,
+                        pages,
+                        onchange: move |value| page.set(value),
+                    }
+                }
+            }
+            Card {
+                h2 { "Progress and paging" }
+                Progress {
+                    label: "Messages reviewed",
+                    value: reviewed.read().len(),
+                    max: crate::MAIL.len(),
+                }
+                Slider {
+                    label: "Messages per page",
+                    min: 1,
+                    max: 6,
+                    value: page_size(),
+                    oninput: move |value| {
+                        page_size.set(value);
+                        page.set(1);
+                    },
+                }
+                if !matches.is_empty() {
+                    Divider {}
+                    div { class: "example-row",
+                        "Senders on this page"
+                        AvatarGroup { label: senders,
+                            for &(index, mail) in visible.clone() {
+                                Avatar {
+                                    key: "{index}",
+                                    initials: mail.initials,
+                                    color: mail.color,
                                 }
                             }
                         }

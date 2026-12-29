@@ -160,7 +160,7 @@ pub fn SearchField(
             Icon { name: "search" }
             input { aria_label: "{label}", placeholder: "{label}", oninput }
             if let Some(key) = shortcut {
-                kbd { "{key}" }
+                Kbd { "{key}" }
             }
         }
     }
@@ -220,7 +220,7 @@ pub fn ItemList(empty: String, children: Element) -> Element {
     rsx! {
         div { class: "item-list",
             {children}
-            div { class: "empty", "{empty}" }
+            EmptyState { "{empty}" }
         }
     }
 }
