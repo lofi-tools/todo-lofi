@@ -45,21 +45,32 @@ Both licenses are included in `ui/assets`.
 ## Components
 
 The [design system](DESIGN.md) lives in the local `nimbra-ui` workspace member.
-Run `nimbra --components` for an interactive sample digest with local preview,
-disabled states and reset. Scroll down to Message review to mark sample messages,
-filter by status and change the page size. Progress covers all nine messages.
-In Message table, select Sender or Subject to sort. Star a row and change
-the sort order to see how its state follows the message. Select a subject
-to open a preview. Close or Escape returns focus to the subject.
-In Message labels, type a label and press Enter or select Add. Choose a color,
-change the number of visible labels, and expand the rest in Label preview.
-The gallery keeps changes in memory and never reads or sends real mail.
+Run `nimbra --components` to open the gallery. With a tab focused, use Left
+and Right to cycle through panels or Home and End to jump to either end.
+Switching panels preserves your edits until you close the gallery.
+All examples use local sample data.
 
-Use `ui/ui.rs`, `ui/controls.rs` `ui/data_display.rs` and `ui/labels.rs` for component APIs and `ui/theme.css` for tokens and component
-styles. Window geometry, inbox state and the three-pane layout live in
+- **Digest** shows text fields, selection controls, a live preview and grouped actions.
+- **Review** tracks progress across nine messages. Filter by status and change the page size.
+- **Table** sorts by sender or subject. Stars stay with their messages. Select a subject to open a preview and press Escape to return.
+- **Labels** accepts a new label with Enter or Add. Choose a color and limit the visible labels in the preview.
+- **Guide** displays keyboard shortcuts, a dismissible banner and expandable help.
+
+The library exports its components from [ui.rs](ui/ui.rs). See
+[controls](ui/controls.rs), [data display](ui/data_display.rs),
+[labels](ui/labels.rs) and [navigation](ui/navigation.rs) for implementations.
+[theme.css](ui/theme.css) owns the tokens and component styles.
+Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+The gallery uses automatic tab activation and grouped disclosures inspired by
+[Ark UI Tabs](https://ark-ui.com/docs/components/tabs) and
+[Accordion](https://ark-ui.com/docs/components/accordion).
+[Park UI Alert](https://park-ui.com/docs/components/alert) and
+[Astryx Banner](https://github.com/meta/astryx/blob/main/packages/core/src/Banner/Banner.tsx)
+informed the Guide panel’s icon, title, description and dismissal control.
 
 The label editor combines duplicate checks from [Ark UI Tags Input](https://ark-ui.com/docs/components/tags-input),
 grouped inputs from [Park UI Fieldset](https://park-ui.com/docs/components/fieldset)

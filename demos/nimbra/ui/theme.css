@@ -891,3 +891,102 @@
     background: var(--purple);
   }
 }
+
+:where(.nimbra) .tabs > [role="tablist"] {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--divider);
+  overflow-x: auto;
+}
+:where(.nimbra) .tabs [role="tab"] {
+  height: var(--control-height);
+  padding: 0 12px;
+  gap: 7px;
+  border-radius: var(--radius-control);
+  font-weight: 500;
+  white-space: nowrap;
+}
+:where(.nimbra) .tabs [role="tab"][aria-selected="true"] {
+  background: var(--selected);
+  color: var(--paper);
+}
+:where(.nimbra) .tabs [role="tab"][aria-selected="true"] .icon {
+  color: var(--purple);
+}
+:where(.nimbra) .tabs > [role="tabpanel"] {
+  padding-top: 20px;
+}
+:where(.nimbra) .tabs > [role="tabpanel"]:focus-visible {
+  outline-offset: 4px;
+  border-radius: var(--radius-card);
+}
+:where(.nimbra) .button-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+:where(.nimbra) .accordion-item {
+  border-top: 1px solid var(--divider);
+}
+:where(.nimbra) .accordion-item summary {
+  padding: 10px 0;
+  min-height: var(--control-height);
+  height: auto;
+  text-transform: none;
+  letter-spacing: normal;
+  font:
+    500 var(--size-ui)/1.5 Geist,
+    sans-serif;
+  color: var(--text);
+}
+:where(.nimbra) .accordion-item[open] summary,
+:where(.nimbra) .accordion-item summary:hover {
+  color: var(--paper);
+}
+:where(.nimbra) .accordion-item summary .icon {
+  margin-left: auto;
+  width: 14px;
+}
+:where(.nimbra) .accordion-item[open] summary .icon {
+  transform: rotate(180deg);
+  color: var(--purple);
+}
+:where(.nimbra) .accordion-item > div {
+  padding: 0 20px 14px 0;
+  line-height: 1.6;
+  user-select: text;
+}
+:where(.nimbra) .key-chord {
+  display: inline-flex;
+  gap: 4px;
+}
+:where(.nimbra) .key-chord kbd {
+  padding: 0 6px;
+  height: 22px;
+  min-width: 22px;
+  font:
+    500 11px Mono,
+    monospace;
+  color: var(--paper);
+}
+:where(.nimbra) .banner {
+  display: flex;
+  align-items: start;
+  gap: var(--space-row);
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--selected);
+  line-height: 1.5;
+}
+:where(.nimbra) .banner > .icon {
+  margin-top: 2px;
+}
+:where(.nimbra) .banner > button {
+  margin-left: auto;
+  padding: 2px;
+}
+:where(.nimbra) .banner > button .icon {
+  transform: rotate(45deg);
+}

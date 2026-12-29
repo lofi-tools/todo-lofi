@@ -1,9 +1,11 @@
 mod controls;
 mod data_display;
 mod labels;
+mod navigation;
 pub use controls::*;
 pub use data_display::*;
 pub use labels::*;
+pub use navigation::*;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use dioxus::prelude::*;

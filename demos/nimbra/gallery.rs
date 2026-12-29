@@ -1,13 +1,124 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
-    Avatar, AvatarGroup, Badge, Button, ButtonVariant, Card, Checkbox, DescriptionList, Dialog,
-    DialogTrigger, Divider, EmptyState, Fieldset, Icon, Notice, NumberInput, Pagination, Progress,
-    Radio, SegmentedControl, Select, Slider, SortDirection, SortHeader, Status, SwatchPicker,
-    Switch, Table, TagGroup, TagsInput, TextArea, TextField, ToggleButton, Tone, Toolbar,
+    AccordionItem, Avatar, AvatarGroup, Badge, Banner, Button, ButtonGroup, ButtonVariant, Card,
+    Checkbox, DescriptionList, Dialog, DialogTrigger, Divider, EmptyState, Fieldset, Icon,
+    KeyChord, Notice, NumberInput, Pagination, Progress, Radio, SegmentedControl, Select, Slider,
+    SortDirection, SortHeader, Status, SwatchPicker, Switch, TabItem, Table, Tabs, TagGroup,
+    TagsInput, TextArea, TextField, ToggleButton, Tone, Toolbar,
 };
 
 #[component]
 pub fn Gallery() -> Element {
+    rsx! {
+        main { class: "gallery",
+            Toolbar {
+                div { class: "drag", onmousedown: |_| desktop::window().drag() }
+            }
+            div { class: "examples",
+                h1 { "Nimbra components" }
+                p { "Try the controls with sample messages. Changes stay in this preview." }
+                Tabs {
+                    id: "gallery",
+                    label: "Component examples",
+                    items: vec![
+                        TabItem {
+                            label: "Digest",
+                            icon: "newspaper",
+                            content: rsx! {
+                                Digest {}
+                            },
+                        },
+                        TabItem {
+                            label: "Review",
+                            icon: "check",
+                            content: rsx! {
+                                Review {}
+                            },
+                        },
+                        TabItem {
+                            label: "Table",
+                            icon: "inbox",
+                            content: rsx! {
+                                MessageTable {}
+                            },
+                        },
+                        TabItem {
+                            label: "Labels",
+                            icon: "tag",
+                            content: rsx! {
+                                LabelEditor {}
+                            },
+                        },
+                        TabItem {
+                            label: "Guide",
+                            icon: "file-text",
+                            content: rsx! {
+                                Guide {}
+                            },
+                        },
+                    ],
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Guide() -> Element {
+    rsx! {
+        div { class: "examples-grid",
+            Card {
+                h2 { "Keyboard shortcuts" }
+                for (action, keys) in [
+                    ("Previous tab", vec!["←"]),
+                    ("Next tab", vec!["→"]),
+                    ("First tab", vec!["Home"]),
+                    ("Last tab", vec!["End"]),
+                    ("Add a label", vec!["Enter"]),
+                    ("Close a preview", vec!["Esc"]),
+                    ("Quit Nimbra", vec!["Ctrl", "Q"]),
+                ]
+                {
+                    div { class: "shortcut-row",
+                        "{action}"
+                        KeyChord { keys }
+                    }
+                }
+            }
+            Card {
+                h2 { "Using the gallery" }
+                Banner {
+                    icon: "mail-open",
+                    title: "Local preview",
+                    dismissible: true,
+                    "No mail is sent. Your changes last until you close the gallery."
+                }
+                div {
+                    AccordionItem {
+                        group: "guide",
+                        title: "How do I test a digest?",
+                        expanded: true,
+                        "In Digest, choose a mailbox and frequency. The preview updates as you type. Reset restores the sample settings."
+                    }
+                    AccordionItem { group: "guide", title: "What counts as reviewed?",
+                        "Check a message in Review. Its status follows it across pages. The progress bar counts all nine messages."
+                    }
+                    AccordionItem { group: "guide", title: "How do I preview a message?",
+                        "In Table, select a subject. Close the preview with Escape to return to the same message."
+                    }
+                    AccordionItem {
+                        group: "guide",
+                        title: "How do I change label colors?",
+                        "In Labels, choose a swatch to change the color of all tags in the preview."
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Digest() -> Element {
     let mut title = use_signal(|| String::from("Project updates"));
     let mut note = use_signal(String::new);
     let mut folder = use_signal(|| String::from("Inbox"));
@@ -17,120 +128,108 @@ pub fn Gallery() -> Element {
     let mut preview = use_signal(|| true);
     let blank = title.read().trim().is_empty();
     rsx! {
-        main { class: "gallery",
-            Toolbar {
-                div { class: "drag", onmousedown: |_| desktop::window().drag() }
-            }
-            div { class: "examples",
-                h1 { "Nimbra components" }
-                p { "Try the digest settings and review sample messages. Changes stay in this preview." }
-                div { class: "examples-grid",
-                    Card {
-                        h2 { "Text and selection" }
-                        TextField {
-                            label: "Digest name",
-                            value: title(),
-                            placeholder: "Enter a name",
-                            oninput: move |value| title.set(value),
-                        }
-                        Select {
-                            label: "Mailbox",
-                            value: folder(),
-                            onchange: move |value| folder.set(value),
-                            for name in ["Inbox", "Primary", "Updates"] {
-                                option { value: name, "{name}" }
-                            }
-                        }
-                        TextArea {
-                            label: "Note",
-                            placeholder: "Add an introduction",
-                            value: note(),
-                            oninput: move |value| note.set(value),
-                        }
-                        div { class: "example-row",
-                            Button {
-                                variant: ButtonVariant::Primary,
-                                disabled: blank,
-                                onclick: move |_| preview.toggle(),
-                                Icon { name: "eye" }
-                                if preview() {
-                                    "Hide preview"
-                                } else {
-                                    "Show preview"
-                                }
-                            }
-                            Button {
-                                onclick: move |_| {
-                                    title.set("Project updates".into());
-                                    folder.set("Inbox".into());
-                                    note.set(String::new());
-                                    unread.set(false);
-                                    enabled.set(true);
-                                    frequency.set("Daily".into());
-                                    preview.set(true);
-                                },
-                                "Reset"
-                            }
+        div { class: "examples-grid",
+            Card {
+                h2 { "Text and selection" }
+                TextField {
+                    label: "Digest name",
+                    value: title(),
+                    placeholder: "Enter a name",
+                    oninput: move |value| title.set(value),
+                }
+                Select {
+                    label: "Mailbox",
+                    value: folder(),
+                    onchange: move |value| folder.set(value),
+                    for name in ["Inbox", "Primary", "Updates"] {
+                        option { value: name, "{name}" }
+                    }
+                }
+                TextArea {
+                    label: "Note",
+                    placeholder: "Add an introduction",
+                    value: note(),
+                    oninput: move |value| note.set(value),
+                }
+                ButtonGroup { label: "Digest actions",
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        disabled: blank,
+                        onclick: move |_| preview.toggle(),
+                        Icon { name: "eye" }
+                        if preview() {
+                            "Hide preview"
+                        } else {
+                            "Show preview"
                         }
                     }
-                    Card {
-                        h2 { "Choices and feedback" }
-                        Switch {
-                            label: "Enable digest",
-                            checked: enabled(),
-                            onchange: move |value| enabled.set(value),
-                        }
-                        Checkbox {
-                            label: "Unread messages only",
-                            checked: unread(),
-                            disabled: !enabled(),
-                            onchange: move |value| unread.set(value),
-                        }
-                        Fieldset { legend: "Frequency", disabled: !enabled(),
-                            div { class: "example-row",
-                                for interval in ["Daily", "Weekly"] {
-                                    Radio {
-                                        name: "frequency",
-                                        label: interval,
-                                        value: interval,
-                                        checked: frequency() == interval,
-                                        disabled: !enabled(),
-                                        onchange: move |value| frequency.set(value),
-                                    }
-                                }
-                            }
-                        }
-                        Divider {}
-                        if blank {
-                            Notice { "Enter a digest name to see a preview." }
-                        } else if preview() {
-                            div { class: "example-row",
-                                strong { "{title}" }
-                                Badge {
-                                    if enabled() {
-                                        "{frequency}"
-                                    } else {
-                                        "Paused"
-                                    }
-                                }
-                            }
-                            Notice {
-                                "{folder} · "
-                                if unread() {
-                                    "Unread messages"
-                                } else {
-                                    "All messages"
-                                }
-                                if !note.read().is_empty() {
-                                    p { "{note}" }
-                                }
+                    Button {
+                        onclick: move |_| {
+                            title.set("Project updates".into());
+                            folder.set("Inbox".into());
+                            note.set(String::new());
+                            unread.set(false);
+                            enabled.set(true);
+                            frequency.set("Daily".into());
+                            preview.set(true);
+                        },
+                        "Reset"
+                    }
+                }
+            }
+            Card {
+                h2 { "Choices and feedback" }
+                Switch {
+                    label: "Enable digest",
+                    checked: enabled(),
+                    onchange: move |value| enabled.set(value),
+                }
+                Checkbox {
+                    label: "Unread messages only",
+                    checked: unread(),
+                    disabled: !enabled(),
+                    onchange: move |value| unread.set(value),
+                }
+                Fieldset { legend: "Frequency", disabled: !enabled(),
+                    div { class: "example-row",
+                        for interval in ["Daily", "Weekly"] {
+                            Radio {
+                                name: "frequency",
+                                label: interval,
+                                value: interval,
+                                checked: frequency() == interval,
+                                disabled: !enabled(),
+                                onchange: move |value| frequency.set(value),
                             }
                         }
                     }
                 }
-                Review {}
-                MessageTable {}
-                LabelEditor {}
+                Divider {}
+                if blank {
+                    Notice { "Enter a digest name to see a preview." }
+                } else if preview() {
+                    div { class: "example-row",
+                        strong { "{title}" }
+                        Badge {
+                            if enabled() {
+                                "{frequency}"
+                            } else {
+                                "Paused"
+                            }
+                        }
+                    }
+                    Notice {
+                        "{folder} · "
+                        if unread() {
+                            "Unread messages"
+                        } else {
+                            "All messages"
+                        }
+                        if !note.read().is_empty() {
+                            p { "{note}" }
+                        }
+                    }
+                }
             }
         }
     }

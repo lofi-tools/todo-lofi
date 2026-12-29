@@ -253,7 +253,6 @@ main.gallery {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   align-items: start;
   gap: 20px;
-  margin-top: 28px;
   overflow-wrap: anywhere;
 }
 .example-row {
@@ -267,6 +266,13 @@ main.gallery {
   white-space: pre-wrap;
 }
 
-.message-table {
-  margin-top: 28px;
+.gallery .tabs {
+  margin-top: 22px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-height);
+  gap: var(--space-row);
 }

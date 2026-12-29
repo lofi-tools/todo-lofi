@@ -94,6 +94,11 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | TagsInput | Provide a unique input ID, visible label and controlled list. Add or Enter trims whitespace and rejects duplicates ignoring case. |
 | SwatchPicker | Provide a unique radio group name. The selected tone has a check mark and each swatch has a spoken name. |
 | NumberInput | Choose inclusive nonnegative integer bounds. Valid changes update immediately. Out-of-range whole numbers are clamped on blur. |
+| Tabs | Supply a unique ID, accessible label and an ordered list of TabItem values. Each item takes an icon, label and panel. Inactive panels stay mounted to preserve edits. |
+| ButtonGroup | Give related actions a shared accessible label. Each button keeps its own tab stop. |
+| AccordionItem | Use a shared group name for mutually exclusive disclosures. Omit the group for independent items. Set expanded for the initial open item. |
+| KeyChord | Supply the keys pressed together, in order. The host implements the shortcut. |
+| Banner | Pair an icon and title with explanatory text. Enable dismissal for optional information. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
 | IconButton | Supply a label, icon and click handler. Disable unavailable actions. |
