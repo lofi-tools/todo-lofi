@@ -8,6 +8,8 @@ A local-first task manager for macOS and Linux, built on [GPUI](https://github.c
 
 ## Features
 
+The [Taskstream feature map](docs/taskstream/feature-map.md) lists desktop and web features by name, location and behavior, with source links and acceptance checks.
+
 - **Integrated AI agent** — integrated AI assistant for doing tasks.
 - **Repeat & scheduling** — recurring task configuration via a dedicated picker.
 - **Group & filter tasks using tags** — tree-structured project/area organization with drag-and-drop reordering.
