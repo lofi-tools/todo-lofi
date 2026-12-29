@@ -51,13 +51,19 @@ filter by status and change the page size. Progress covers all nine messages.
 In Message table, select Sender or Subject to sort. Star a row and change
 the sort order to see how its state follows the message. Select a subject
 to open a preview. Close or Escape returns focus to the subject.
+In Message labels, type a label and press Enter or select Add. Choose a color,
+change the number of visible labels, and expand the rest in Label preview.
 The gallery keeps changes in memory and never reads or sends real mail.
 
-Use `ui/ui.rs`, `ui/controls.rs` and `ui/data_display.rs` for component APIs and `ui/theme.css` for tokens and component
+Use `ui/ui.rs`, `ui/controls.rs` `ui/data_display.rs` and `ui/labels.rs` for component APIs and `ui/theme.css` for tokens and component
 styles. Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+The label editor combines duplicate checks from [Ark UI Tags Input](https://ark-ui.com/docs/components/tags-input),
+grouped inputs from [Park UI Fieldset](https://park-ui.com/docs/components/fieldset)
+and optional removal controls inspired by [Astryx Token](https://github.com/meta/astryx/blob/main/packages/core/src/Token/Token.tsx).
 
 The message table uses separate header and body content inspired by
 [Park UI Table](https://park-ui.com/docs/components/table). Stars follow

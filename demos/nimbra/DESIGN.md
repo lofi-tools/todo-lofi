@@ -63,7 +63,7 @@ window supplies the outer corners and shadow.
 
 ## Shapes
 
-Use circular avatars, rounded controls and larger corner radii for
+Keep single-line fields and action buttons near the 32px control height. Use circular avatars, rounded controls and larger corner radii for
 selectable rows and file tiles. Choose compact avatars for account rows.
 
 ## Components
@@ -89,6 +89,11 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | Status | Pair a short visible label with a colored dot. |
 | DialogTrigger, Dialog | Pair one trigger and one dialog with the same unique ID. Render dialogs outside tables so WebKit exposes the dialog contents to assistive technology. |
 | DescriptionList | Supply term and value pairs for record details. |
+| Fieldset | Give related inputs a legend and disable the group together when necessary. |
+| Tag, TagGroup | Supply unique labels and a tone. A single tag can offer removal. A group can expand beyond its visible limit. |
+| TagsInput | Provide a unique input ID, visible label and controlled list. Add or Enter trims whitespace and rejects duplicates ignoring case. |
+| SwatchPicker | Provide a unique radio group name. The selected tone has a check mark and each swatch has a spoken name. |
+| NumberInput | Choose inclusive nonnegative integer bounds. Valid changes update immediately. Out-of-range whole numbers are clamped on blur. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
 | IconButton | Supply a label, icon and click handler. Disable unavailable actions. |

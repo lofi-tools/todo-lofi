@@ -262,15 +262,6 @@ main.gallery {
   align-items: center;
   flex-wrap: wrap;
 }
-.gallery fieldset,
-.gallery legend {
-  border: none;
-  padding: 0;
-  margin: 0;
-}
-.gallery legend {
-  margin-bottom: 10px;
-}
 .gallery .notice p {
   margin-top: 8px;
   white-space: pre-wrap;

@@ -1,9 +1,9 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
     Avatar, AvatarGroup, Badge, Button, ButtonVariant, Card, Checkbox, DescriptionList, Dialog,
-    DialogTrigger, Divider, EmptyState, Icon, Notice, Pagination, Progress, Radio,
-    SegmentedControl, Select, Slider, SortDirection, SortHeader, Status, Switch, Table, TextArea,
-    TextField, ToggleButton, Tone, Toolbar,
+    DialogTrigger, Divider, EmptyState, Fieldset, Icon, Notice, NumberInput, Pagination, Progress,
+    Radio, SegmentedControl, Select, Slider, SortDirection, SortHeader, Status, SwatchPicker,
+    Switch, Table, TagGroup, TagsInput, TextArea, TextField, ToggleButton, Tone, Toolbar,
 };
 
 #[component]
@@ -86,8 +86,7 @@ pub fn Gallery() -> Element {
                             disabled: !enabled(),
                             onchange: move |value| unread.set(value),
                         }
-                        fieldset { disabled: !enabled(),
-                            legend { "Frequency" }
+                        Fieldset { legend: "Frequency", disabled: !enabled(),
                             div { class: "example-row",
                                 for interval in ["Daily", "Weekly"] {
                                     Radio {
@@ -131,6 +130,7 @@ pub fn Gallery() -> Element {
                 }
                 Review {}
                 MessageTable {}
+                LabelEditor {}
             }
         }
     }
@@ -347,6 +347,59 @@ fn MessageTable() -> Element {
                             "{mail.preview}"
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn LabelEditor() -> Element {
+    let mut tags = use_signal(|| {
+        vec![
+            "Clients".to_owned(),
+            "Travel".to_owned(),
+            "Follow up".to_owned(),
+        ]
+    });
+    let mut tone = use_signal(|| Tone::Blue);
+    let mut limit = use_signal(|| 2usize);
+    rsx! {
+        div { class: "examples-grid",
+            Card {
+                h2 { "Message labels" }
+                TagsInput {
+                    id: "message-labels",
+                    label: "Labels",
+                    tags: tags(),
+                    tone: tone(),
+                    onchange: move |value| tags.set(value),
+                }
+                SwatchPicker {
+                    label: "Tag color",
+                    name: "label-tone",
+                    value: tone(),
+                    onchange: move |value| tone.set(value),
+                }
+            }
+            Card {
+                h2 { "Label preview" }
+                NumberInput {
+                    label: "Visible labels (1–6)",
+                    value: limit(),
+                    min: 1,
+                    max: 6,
+                    onchange: move |value| limit.set(value),
+                }
+                Divider {}
+                div { class: "example-row",
+                    Avatar { initials: "JR", color: Tone::Mint }
+                    strong { "Q4 launch plan" }
+                }
+                if tags.read().is_empty() {
+                    EmptyState { "Add a label to see it on this message." }
+                } else {
+                    TagGroup { tags: tags(), tone: tone(), limit: limit() }
                 }
             }
         }
