@@ -1,0 +1,25 @@
+[package]
+name = "nimbra-demo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "nimbra-demo"
+path = "main.rs"
+
+[dependencies]
+dioxus = { version = "0.7", features = ["desktop"] }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-web-kit = { version = "0.3", default-features = false, features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSBitmapImageRep", "NSImageRep", "NSImage"] }
+objc2-foundation = "0.3"
+block2 = "0.6"
+
+[workspace]
+
+[profile.dev]
+debug = 0

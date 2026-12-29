@@ -45,6 +45,13 @@
             discovery = { type = "checkout"; path = "docs"; };
           };
         };
+        nimbra.origins = {
+          repo.url = "https://github.com/nimbra-mail/desktop";
+          docs = {
+            path = "README.md";
+            discovery = { type = "checkout"; path = "docs"; };
+          };
+        };
         orca.origins = {
           home.url = "https://orca.dev";
           repo.url = "https://github.com/stablyai/orca";
@@ -194,6 +201,12 @@
             '';
             # prun = ''set -x; package="$1"; shift; cargo run -p "$package" -- $@'';
             dt = ''set -e;  cd demos/desktop-tauri; cargo tauri dev '';
+            nimbra = with bash; ''
+              set -euo pipefail
+              cd "${wd}"
+              exec cargo run --locked --manifest-path demos/nimbra/Cargo.toml \
+                --target-dir .cache/nimbra/target -- "$@"
+            '';
 
             # Shepherd's desktop shell: Vite on 1420 plus the Tauri app. Runs
             # from the repository root so the pnpm workspace resolves wherever
@@ -519,6 +532,7 @@
           };
           myDevShell.buildInputs = devDeps ++ (attrValues scripts);
           myDevShell.shellHooks = { };
+          myDevShell.cleanups.nimbra-demo.script = ''rm -rf .cache/nimbra'';
           myDevShell.cleanups.icons.script = ''rm -f target/debug/taskstream.app/Contents/Resources/taskstream.icns'';
           myDevShell.cleanups.shepherd-migration-backups.script = ''
             repo_root=$(${pkgs.git}/bin/git rev-parse --show-toplevel) || exit 1
