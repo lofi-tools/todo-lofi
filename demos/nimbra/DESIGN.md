@@ -70,6 +70,13 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 
 | Component | Contract |
 | --- | --- |
+| Button | Choose Primary, Secondary (default), Ghost or Danger. Supply visible children and a click handler. |
+| TextField, TextArea | Supply a label and current value. Update the value from the input callback. |
+| Select | Pass native option children. The change callback returns the selected string. |
+| Checkbox, Switch | Bind checked state to a boolean. Use a switch for an immediate setting. |
+| Radio | Share a name inside a labeled fieldset and select by value. |
+| Card, Divider | Group related content and separate sections. |
+| Badge, Notice | Use a badge for short metadata and a status notice for live feedback. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
 | IconButton | Supply a label, icon and click handler. Disable unavailable actions. |

@@ -9,6 +9,7 @@ use nimbra_ui::{
 
 #[cfg(target_os = "macos")]
 mod capture;
+mod gallery;
 
 const WINDOW_SIZE: LogicalSize<u32> = LogicalSize::new(1320, 821);
 
@@ -117,9 +118,9 @@ fn App() -> Element {
                         event.preventDefault();
                         document.removeEventListener('keydown', handleShortcut);
                         resolve();
-                    } else if (!event.ctrlKey && event.key === '/' && event.target.tagName !== 'INPUT') {
+                    } else if (!event.ctrlKey && event.key === '/' && event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
                         event.preventDefault();
-                        document.querySelector('input')?.focus();
+                        document.querySelector('.search-field input')?.focus();
                     }
                 }
                 document.addEventListener('keydown', handleShortcut);
@@ -132,6 +133,15 @@ fn App() -> Element {
             Err(error) => eprintln!("Nimbra keyboard shortcuts failed: {error}"),
         }
     });
+    let gallery = use_hook(|| {
+        std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--components"))
+    });
+    if gallery {
+        return rsx! {
+            style { "{css}" }
+            Theme { gallery::Gallery {} }
+        };
+    }
     rsx! {
         style { "{css}" }
         Theme {

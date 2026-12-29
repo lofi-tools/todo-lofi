@@ -1,3 +1,6 @@
+mod controls;
+pub use controls::*;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use dioxus::prelude::*;
 

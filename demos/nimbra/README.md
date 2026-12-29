@@ -45,7 +45,10 @@ Both licenses are included in `ui/assets`.
 ## Components
 
 The [design system](DESIGN.md) lives in the local `nimbra-ui` workspace member.
-Use `ui/ui.rs` for component APIs and `ui/theme.css` for tokens and component
+Run `nimbra --components` for an interactive sample digest with local preview,
+disabled states and reset. It does not read or send mail.
+
+Use `ui/ui.rs` and `ui/controls.rs` for component APIs and `ui/theme.css` for tokens and component
 styles. Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
