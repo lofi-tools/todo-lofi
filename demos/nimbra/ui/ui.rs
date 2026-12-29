@@ -1,5 +1,7 @@
 mod controls;
+mod data_display;
 pub use controls::*;
+pub use data_display::*;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use dioxus::prelude::*;

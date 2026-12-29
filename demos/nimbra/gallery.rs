@@ -1,8 +1,9 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
-    Avatar, AvatarGroup, Badge, Button, ButtonVariant, Card, Checkbox, Divider, EmptyState, Icon,
-    Notice, Pagination, Progress, Radio, SegmentedControl, Select, Slider, Switch, TextArea,
-    TextField, Toolbar,
+    Avatar, AvatarGroup, Badge, Button, ButtonVariant, Card, Checkbox, DescriptionList, Dialog,
+    DialogTrigger, Divider, EmptyState, Icon, Notice, Pagination, Progress, Radio,
+    SegmentedControl, Select, Slider, SortDirection, SortHeader, Status, Switch, Table, TextArea,
+    TextField, ToggleButton, Tone, Toolbar,
 };
 
 #[component]
@@ -129,6 +130,7 @@ pub fn Gallery() -> Element {
                     }
                 }
                 Review {}
+                MessageTable {}
             }
         }
     }
@@ -236,6 +238,113 @@ fn Review() -> Element {
                                     color: mail.color,
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Column {
+    Sender,
+    Subject,
+}
+
+#[component]
+fn MessageTable() -> Element {
+    let mut starred = use_signal(std::collections::BTreeSet::<usize>::new);
+    let mut sort = use_signal(|| (Column::Sender, SortDirection::Ascending));
+    let (column, direction) = sort();
+    let mut rows: Vec<_> = crate::MAIL.iter().enumerate().collect();
+    rows.sort_by_cached_key(|(_, mail)| match column {
+        Column::Sender => mail.sender.to_lowercase(),
+        Column::Subject => mail.subject.to_lowercase(),
+    });
+    if direction == SortDirection::Descending {
+        rows.reverse();
+    }
+    rsx! {
+        div { class: "message-table",
+            Card {
+                h2 { "Message table" }
+                Table {
+                    label: "Sample messages",
+                    headers: rsx! {
+                        th { scope: "col", "Star" }
+                        SortHeader {
+                            label: "Sender",
+                            direction: (column == Column::Sender).then_some(direction),
+                            onchange: move |value| sort.set((Column::Sender, value)),
+                        }
+                        SortHeader {
+                            label: "Subject",
+                            direction: (column == Column::Subject).then_some(direction),
+                            onchange: move |value| sort.set((Column::Subject, value)),
+                        }
+                        th { scope: "col", "Status" }
+                    },
+                    for (index, mail) in rows {
+                        tr { key: "{index}",
+                            td {
+                                ToggleButton {
+                                    label: "Star {mail.subject}",
+                                    icon: "star",
+                                    pressed: starred.read().contains(&index),
+                                    onchange: move |pressed: bool| {
+                                        if pressed {
+                                            starred.write().insert(index);
+                                        } else {
+                                            starred.write().remove(&index);
+                                        }
+                                    },
+                                }
+                            }
+                            td {
+                                div { class: "example-row",
+                                    Avatar {
+                                        initials: mail.initials,
+                                        color: mail.color,
+                                        compact: true,
+                                    }
+                                    "{mail.sender}"
+                                }
+                            }
+                            td {
+                                DialogTrigger { id: "sample-message-{index}", "{mail.subject}" }
+                            }
+                            td {
+                                if index < crate::UNREAD {
+                                    Status { label: "Unread", tone: Tone::Purple }
+                                } else {
+                                    Status { label: "Read", tone: Tone::Gray }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (index, mail) in crate::MAIL.iter().enumerate() {
+                Dialog {
+                    id: "sample-message-{index}",
+                    title: mail.subject,
+                    key: "{index}",
+                    DescriptionList {
+                        items: vec![
+                            ("From".into(), mail.sender.into()),
+                            ("Received".into(), mail.date.into()),
+                            (
+                                "Starred".into(),
+                                if starred.read().contains(&index) { "Yes" } else { "No" }.into(),
+                            ),
+                        ],
+                    }
+                    p {
+                        if mail.preview.is_empty() {
+                            "No preview available."
+                        } else {
+                            "{mail.preview}"
                         }
                     }
                 }

@@ -191,28 +191,28 @@
   height: clamp(26px, calc((100vh - 352px) / 18), 31px);
   gap: var(--space-row);
 }
-:where(.nimbra) .icon.orange {
+:where(.nimbra) :is(.icon, .status-dot).orange {
   color: #f47121;
 }
-:where(.nimbra) .icon.gray {
+:where(.nimbra) :is(.icon, .status-dot).gray {
   color: var(--quiet);
 }
-:where(.nimbra) .icon.purple {
+:where(.nimbra) :is(.icon, .status-dot).purple {
   color: var(--purple);
 }
-:where(.nimbra) .icon.blue {
+:where(.nimbra) :is(.icon, .status-dot).blue {
   color: #62b0ff;
 }
-:where(.nimbra) .icon.coral {
+:where(.nimbra) :is(.icon, .status-dot).coral {
   color: #ff947b;
 }
-:where(.nimbra) .icon.gold {
+:where(.nimbra) :is(.icon, .status-dot).gold {
   color: #f7bf5e;
 }
-:where(.nimbra) .icon.mint {
+:where(.nimbra) :is(.icon, .status-dot).mint {
   color: #51d5a5;
 }
-:where(.nimbra) .icon.pink {
+:where(.nimbra) :is(.icon, .status-dot).pink {
   color: #eb82bc;
 }
 :where(.nimbra) .avatar {
@@ -626,4 +626,117 @@
 :where(.nimbra) .avatar-group .avatar {
   margin-left: -6px;
   outline: 2px solid var(--canvas);
+}
+
+:where(.nimbra) .table-scroll {
+  overflow: auto;
+  min-width: 0;
+}
+:where(.nimbra) .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+:where(.nimbra) .data-table :is(th, td) {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+:where(.nimbra) .data-table th {
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 500;
+}
+:where(.nimbra) .data-table td {
+  border-top: 1px solid var(--divider);
+}
+:where(.nimbra) .data-table tbody tr:hover {
+  background: #ffffff04;
+}
+:where(.nimbra) th[aria-sort] button {
+  gap: 5px;
+  padding: 4px 0;
+}
+:where(.nimbra) th[aria-sort]:not([aria-sort="none"]) button {
+  color: var(--paper);
+}
+:where(.nimbra) th[aria-sort="none"] .icon {
+  opacity: 0.4;
+}
+:where(.nimbra) .toggle-button {
+  padding: 6px;
+  border-radius: var(--radius-control);
+}
+:where(.nimbra) .toggle-button[aria-pressed="true"] {
+  color: #f7bf5e;
+  background: #352b1e;
+}
+:where(.nimbra) .toggle-button[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+:where(.nimbra) .toggle-button:disabled {
+  opacity: 0.5;
+}
+:where(.nimbra) .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+:where(.nimbra) .status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+:where(.nimbra) .dialog-trigger {
+  color: var(--paper);
+  font-weight: 500;
+  padding: 4px 0;
+}
+:where(.nimbra) .dialog-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:where(.nimbra) .modal {
+  width: min(420px, 90vw);
+  height: fit-content;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-card);
+  background: #18181e;
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 48px #0008;
+  user-select: text;
+}
+:where(.nimbra) .modal[open] {
+  display: grid;
+  gap: 20px;
+}
+:where(.nimbra) .modal::backdrop {
+  background: #06060bb3;
+}
+:where(.nimbra) .modal > h2 {
+  margin: 0;
+  color: var(--paper);
+  font-size: 17px;
+}
+:where(.nimbra) .modal > .action {
+  justify-self: end;
+}
+:where(.nimbra) .descriptions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+:where(.nimbra) .descriptions dt {
+  color: var(--quiet);
+}
+:where(.nimbra) .descriptions dd {
+  color: var(--paper);
+  margin: 0;
 }

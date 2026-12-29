@@ -48,13 +48,22 @@ The [design system](DESIGN.md) lives in the local `nimbra-ui` workspace member.
 Run `nimbra --components` for an interactive sample digest with local preview,
 disabled states and reset. Scroll down to Message review to mark sample messages,
 filter by status and change the page size. Progress covers all nine messages.
+In Message table, select Sender or Subject to sort. Star a row and change
+the sort order to see how its state follows the message. Select a subject
+to open a preview. Close or Escape returns focus to the subject.
 The gallery keeps changes in memory and never reads or sends real mail.
 
-Use `ui/ui.rs` and `ui/controls.rs` for component APIs and `ui/theme.css` for tokens and component
+Use `ui/ui.rs`, `ui/controls.rs` and `ui/data_display.rs` for component APIs and `ui/theme.css` for tokens and component
 styles. Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+The message table uses separate header and body content inspired by
+[Park UI Table](https://park-ui.com/docs/components/table). Stars follow
+[Ark UI Toggle](https://ark-ui.com/docs/components/toggle) with a caller-owned
+pressed state. The [Astryx dialog implementation](https://github.com/meta/astryx/blob/main/packages/core/src/Dialog/Dialog.tsx)
+informed the focus behavior. WebKit handles modal isolation and Escape.
 
 The review example draws on [Ark UI pagination](https://ark-ui.com/docs/components/pagination)
 and [slider](https://ark-ui.com/docs/components/slider) for caller-owned values,

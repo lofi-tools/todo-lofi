@@ -84,6 +84,11 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | AvatarGroup | Supply a group label naming the people shown by the decorative avatars. |
 | EmptyState | Describe why the list is empty and how to get results when applicable. |
 | Kbd | Show the key for an existing shortcut. The host handles the key event. |
+| Table, SortHeader | Supply header cells and keyed rows. Pass a direction only to the active sort header. Keep the sort order in the caller. |
+| ToggleButton | Supply an icon and a stable accessible name. The pressed state represents a reversible choice. |
+| Status | Pair a short visible label with a colored dot. |
+| DialogTrigger, Dialog | Pair one trigger and one dialog with the same unique ID. Render dialogs outside tables so WebKit exposes the dialog contents to assistive technology. |
+| DescriptionList | Supply term and value pairs for record details. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
 | IconButton | Supply a label, icon and click handler. Disable unavailable actions. |

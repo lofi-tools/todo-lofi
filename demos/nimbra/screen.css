@@ -275,3 +275,7 @@ main.gallery {
   margin-top: 8px;
   white-space: pre-wrap;
 }
+
+.message-table {
+  margin-top: 28px;
+}
