@@ -3,6 +3,7 @@
 **/.poolside
 **/.agents/
 .freebuff/
+__pycache__/
 
 # Web design system + Astro showcase (docs/spec/web-design-system-spec.md)
 node_modules/
