@@ -10,7 +10,7 @@ path = "main.rs"
 
 [dependencies]
 dioxus = { version = "0.7", features = ["desktop"] }
-base64 = "0.22"
+nimbra-ui = { path = "ui" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -20,6 +20,7 @@ objc2-foundation = "0.3"
 block2 = "0.6"
 
 [workspace]
+members = ["ui"]
 
 [profile.dev]
 debug = 0

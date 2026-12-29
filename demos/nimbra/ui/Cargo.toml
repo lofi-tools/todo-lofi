@@ -1,0 +1,12 @@
+[package]
+name = "nimbra-ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "ui.rs"
+
+[dependencies]
+base64 = "0.22"
+dioxus = { version = "0.7", default-features = false, features = ["lib"] }

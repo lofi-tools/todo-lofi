@@ -40,4 +40,35 @@ Edit the components or CSS and rerun the same command to compare again.
 
 Geist webfonts come from the Nimbra reference checkout at 1e94e66,
 under assets/fonts/view. The SVG symbols are adapted from lucide-solid 1.47.0.
-Both licenses are included in assets.
+Both licenses are included in `ui/assets`.
+
+## Components
+
+The [design system](DESIGN.md) lives in the local `nimbra-ui` workspace member.
+Use `ui/ui.rs` for component APIs and `ui/theme.css` for tokens and component
+styles. Window geometry, inbox state and the three-pane layout live in
+`main.rs` and `screen.css`.
+
+### Design references
+
+- [Ark UI Accordion](https://ark-ui.com/docs/components/accordion),
+  [Toggle Group](https://ark-ui.com/docs/components/toggle-group),
+  [Avatar](https://ark-ui.com/docs/components/avatar) and
+  [Scroll Area](https://ark-ui.com/docs/components/scroll-area) demonstrate
+  splitting a widget into parts and exposing its state. Nimbra uses native
+  disclosure elements for independent groups and lets the inbox supply selection
+  state. The navigation scrolls natively and owns its fade.
+- [Park UI Avatar](https://park-ui.com/docs/components/avatar) and
+  [Card](https://park-ui.com/docs/components/card) use shared recipes for
+  styled parts. [Icon Button](https://park-ui.com/docs/components/icon-button)
+  specializes the button API. Nimbra pairs Rust properties with scoped CSS
+  and lets callers supply leading content and file actions.
+- [Astryx](https://astryx.atmeta.com/components) groups actions, navigation
+  and data display in a themed library. Its [IconButton](https://github.com/meta/astryx/blob/main/packages/core/src/IconButton/IconButton.tsx)
+  specializes Button, [Toolbar](https://github.com/meta/astryx/blob/main/packages/core/src/Toolbar/Toolbar.tsx)
+  arranges content and manages focus, and [Avatar](https://github.com/meta/astryx/blob/main/packages/core/src/Avatar/Avatar.tsx)
+  handles size and fallback content. Nimbra uses a layout-only header with
+  native button tab order because some demo actions are decorative.
+- The repository's [Solid components](../../libs/web-design-system/src/components/styled)
+  informed the required icon-button label and decorative avatar initials.
+  The Dioxus library has no JavaScript framework dependencies.

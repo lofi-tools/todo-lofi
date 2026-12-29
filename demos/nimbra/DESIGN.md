@@ -1,0 +1,101 @@
+---
+version: alpha
+name: Nimbra
+description: Compact dark inbox for desktop
+colors:
+  canvas: "#0E0E14"
+  paper: "#F5F3EF"
+  text: "#B5B3BF"
+  quiet: "#92909E"
+  accent: "#897AFF"
+  selected: "#1E1C31"
+typography:
+  interface:
+    fontFamily: Geist
+    fontSize: 13px
+    fontWeight: 400
+  reading:
+    fontFamily: Geist
+    fontSize: 15px
+    lineHeight: 26px
+    fontWeight: 400
+rounded:
+  control: 8px
+  card: 12px
+spacing:
+  row: 10px
+  gutter: 18px
+components:
+  list-item:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.card}"
+---
+# Overview
+
+Mount one `Theme` around the view. It loads the local Geist fonts and Lucide
+sprite. [Theme CSS](ui/theme.css) owns the visual values. The host supplies
+the data, callbacks, window insets and pane geometry.
+
+## Colors
+
+Use paper for headings and message copy, text for navigation, and quiet
+for previews and metadata. Purple marks keyboard focus and unread items.
+Pair each colored tag with a visible name.
+
+## Typography
+
+Use Geist Medium for controls and Semibold for sender names. Reserve Geist
+Mono for timestamps, counts and uppercase group labels. Keep the larger
+reading style selectable.
+
+## Layout
+
+Keep the search field and reset action above `ScrollNav`. Keep the account
+footer below it. The bottom padding equals the fade height so the last
+label can scroll fully into view. Place one `Toolbar` in each pane and
+share the header height measured from AppKit.
+
+## Elevation & Depth
+
+Use a tinted sidebar, thin dividers and filled selections. The native
+window supplies the outer corners and shadow.
+
+## Shapes
+
+Use circular avatars, rounded controls and larger corner radii for
+selectable rows and file tiles. Choose compact avatars for account rows.
+
+## Components
+
+| Component | Contract |
+| --- | --- |
+| Theme, Toolbar | Scope assets and styles, then align header children. |
+| Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |
+| IconButton | Supply a label, icon and click handler. Disable unavailable actions. |
+| FilterButton | Pass pressed state from the active filter. Counts are optional. |
+| SearchField, ResetButton | Share a form. The browser clears the input and the host resets derived state. |
+| ScrollNav, Collapsible, NavItem | Compose a labeled scroll region from independent disclosure groups. Supply an icon or avatar in the leading slot. |
+| ItemList, ListItem | Supply empty copy, headings and selectable rows. Marking a row is independent of selection. |
+| FileTile | Supply metadata, icon, tone and trailing actions. Compact width is independent of tile order. |
+
+```rust
+rsx! {
+    Theme {
+        ScrollNav { label: "Projects",
+            Collapsible { title: "Labels",
+                NavItem {
+                    label: "Travel",
+                    leading: rsx! { Icon { name: "tag", tone: Tone::Pink } },
+                }
+            }
+        }
+    }
+}
+```
+
+## Do's and Don'ts
+
+Keep active state in the caller and let the component expose it to assistive
+technology. Use plain icons for visual examples without handlers. Avoid
+position-dependent color rules and avoid embedding the desktop background.
