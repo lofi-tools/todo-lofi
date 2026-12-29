@@ -18,8 +18,9 @@ Mail actions and attachment controls are visual examples with no backend.
 nimbra --compare
 ```
 
-The comparison waits for fonts and layout, captures the desktop WKWebView,
-and exits. The window opens at 1320 × 821 points. AppKit draws the rounded
+The comparison waits for fonts and layout, checks that the three native buttons
+align with the header controls within half a point, captures the desktop
+WKWebView, and exits. The window opens at 1320 × 821 points. AppKit draws the rounded
 corners, shadow and window buttons outside the WebKit capture. Inspect those
 in the running app.
 

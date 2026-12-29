@@ -16,22 +16,48 @@ fn main() {
         .with_min_inner_size(LogicalSize::new(1040., 640.));
     #[cfg(target_os = "macos")]
     let window = {
-        use desktop::{LogicalPosition, tao::platform::macos::WindowBuilderExtMacOS};
+        use desktop::tao::platform::macos::WindowBuilderExtMacOS;
         window
             .with_title_hidden(true)
             .with_titlebar_transparent(true)
             .with_fullsize_content_view(true)
-            .with_traffic_light_inset(LogicalPosition::new(17., 36.))
     };
     LaunchBuilder::desktop()
         .with_cfg(Config::new().with_window(window))
         .launch(App);
 }
 
+#[cfg(target_os = "macos")]
+fn window_controls() -> Option<String> {
+    use desktop::wry::WebViewExtMacOS;
+    use objc2_app_kit::{NSToolbar, NSWindowButton, NSWindowToolbarStyle};
+
+    let desktop = desktop::window();
+    let window = desktop.webview.ns_window();
+    let marker = objc2_foundation::MainThreadMarker::new()?;
+    // A unified toolbar lets AppKit position the buttons even when WebKit
+    // covers the full content view and Tao's drawRect inset never runs.
+    window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+    window.setToolbar(Some(&NSToolbar::new(marker)));
+    let zoom = window.standardWindowButton(NSWindowButton::ZoomButton)?;
+    let view = desktop.webview.webview();
+    let rect = zoom.convertRect_toView(zoom.bounds(), Some(&view));
+    let height = 2. * rect.origin.y + rect.size.height;
+    let inset = rect.origin.x + rect.size.width + 14.;
+    Some(format!(
+        "main {{ --window-controls: {inset}px; --header-height: {height}px; }}"
+    ))
+}
+
 fn stylesheet() -> String {
     let mut css = include_str!("screen.css").to_owned();
     #[cfg(target_os = "macos")]
-    css.push_str("main { --window-controls: 86px; }");
+    if let Some(layout) = window_controls() {
+        css.push_str(&layout);
+    } else {
+        eprintln!("Could not measure the native window controls");
+        css.push_str("main { --window-controls: 86px; }");
+    }
     for (family, weight, font) in [
         (
             "Geist",

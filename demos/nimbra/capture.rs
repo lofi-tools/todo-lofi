@@ -1,5 +1,5 @@
 use dioxus::desktop::wry::WebViewExtMacOS;
-use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSWindowButton};
 use objc2_foundation::{NSDictionary, NSError};
 use std::path::Path;
 
@@ -7,7 +7,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub async fn compare(reference: std::path::PathBuf) {
     if let Err(error) = document_ready().await {
-        eprintln!("Waiting for the inbox failed: {error}");
+        eprintln!("Inbox layout check failed: {error}");
         std::process::exit(1);
     }
     let callback = block2::RcBlock::new(move |snapshot: *mut NSImage, error: *mut NSError| {
@@ -29,15 +29,43 @@ pub async fn compare(reference: std::path::PathBuf) {
 }
 
 async fn document_ready() -> Result<()> {
-    dioxus::prelude::document::eval(
+    let centers = dioxus::prelude::document::eval(
         r#"
         await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return true;
+        return Array.from(document.querySelectorAll('header > svg, header button'), element => {
+            const rect = element.getBoundingClientRect();
+            return rect.y + rect.height / 2;
+        });
     "#,
     )
-    .join::<bool>()
+    .join::<Vec<f64>>()
     .await?;
+    if centers.is_empty() {
+        return Err("no header controls found".into());
+    }
+    let desktop = dioxus::desktop::window();
+    let window = desktop.webview.ns_window();
+    let webview = desktop.webview.webview();
+    for kind in [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ] {
+        let button = window
+            .standardWindowButton(kind)
+            .ok_or("missing native window button")?;
+        let rect = button.convertRect_toView(button.bounds(), Some(&webview));
+        let native_center = rect.origin.y + rect.size.height / 2.;
+        for &center in &centers {
+            if (center - native_center).abs() > 0.5 {
+                return Err(format!(
+                    "header center {center} differs from macOS button center {native_center}"
+                )
+                .into());
+            }
+        }
+    }
     Ok(())
 }
 
