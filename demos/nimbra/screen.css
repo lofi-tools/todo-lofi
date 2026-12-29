@@ -198,8 +198,10 @@ nav,
   scrollbar-width: none;
 }
 nav {
+  --fade-height: 28px;
   flex: 1;
-  padding: 0 22px 0 21.5px;
+  padding: 0 22px var(--fade-height) 21.5px;
+  mask-image: linear-gradient(black calc(100% - var(--fade-height)), transparent);
 }
 h3,
 summary {
@@ -229,8 +231,8 @@ details:not([open]) summary svg {
 details:first-child .entry {
   font-size: 13px;
 }
-details:last-child .entry svg {
-  color: var(--purple);
+.mail-label svg {
+  color: var(--label-color);
 }
 .spaces, footer {
   flex: none;

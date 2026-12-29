@@ -202,7 +202,7 @@ fn App() -> Element {
                             small { "3" }
                         }
                     }
-                    nav {
+                    nav { aria_label: "Mail navigation", tabindex: "0",
                         for (title, items) in GROUPS.iter().copied() {
                             details { open: true,
                                 summary {
@@ -222,6 +222,18 @@ fn App() -> Element {
                                         "{text}"
                                         small { "{count}" }
                                     }
+                                }
+                            }
+                        }
+                        details { open: true,
+                            summary {
+                                "Labels"
+                                Icon { name: "chevron-down" }
+                            }
+                            for (name, color) in LABELS.iter().copied() {
+                                div { class: "entry mail-label", style: "--label-color: {color}",
+                                    Icon { name: "tag" }
+                                    "{name}"
                                 }
                             }
                         }
@@ -486,7 +498,15 @@ const GROUPS: &[(&str, &[Entry])] = &[
             ("trash", "Trash", ""),
         ],
     ),
-    ("Labels", &[("tag", "Blocked", "")]),
+];
+
+const LABELS: &[(&str, &str)] = &[
+    ("Blocked", "var(--purple)"),
+    ("Clients", "#62b0ff"),
+    ("Follow up", "#ff947b"),
+    ("Later", "#f7bf5e"),
+    ("Receipts", "#51d5a5"),
+    ("Travel", "#eb82bc"),
 ];
 
 struct Mail {
