@@ -54,6 +54,7 @@ All examples use local sample data.
 - **Review** tracks progress across nine messages. Filter by status and change the page size.
 - **Table** sorts by sender or subject. Stars stay with their messages. Select a subject to open a preview and press Escape to return.
 - **Labels** accepts a new label with Enter or Add. Choose a color and limit the visible labels in the preview.
+- **Reminders** lets you choose a preset or enter a local date and time. Update the preview and undo it without scheduling a notification.
 - **Guide** displays keyboard shortcuts, a dismissible banner and expandable help.
 
 The library exports its components from [ui.rs](ui/ui.rs). See
@@ -64,6 +65,11 @@ Window geometry, inbox state and the three-pane layout live in
 `main.rs` and `screen.css`.
 
 ### Design references
+
+Reminders combines the labeled inputs of [Ark UI Date Picker](https://ark-ui.com/docs/components/date-picker)
+with the whole-card selection pattern from [Astryx SelectableCard](https://github.com/meta/astryx/blob/main/packages/core/src/SelectableCard/SelectableCard.tsx).
+The confirmation includes an action and dismissal control inspired by
+[Park UI Toast](https://park-ui.com/docs/components/toast).
 
 The gallery uses automatic tab activation and grouped disclosures inspired by
 [Ark UI Tabs](https://ark-ui.com/docs/components/tabs) and

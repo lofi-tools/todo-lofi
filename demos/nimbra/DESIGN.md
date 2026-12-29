@@ -98,6 +98,9 @@ selectable rows and file tiles. Choose compact avatars for account rows.
 | ButtonGroup | Give related actions a shared accessible label. Each button keeps its own tab stop. |
 | AccordionItem | Use a shared group name for mutually exclusive disclosures. Omit the group for independent items. Set expanded for the initial open item. |
 | KeyChord | Supply the keys pressed together, in order. The host implements the shortcut. |
+| DateField, TimeField | Pass a local date (`YYYY-MM-DD`) or time (`HH:MM`). The native editor uses the system locale. An empty value indicates an incomplete field. |
+| SelectableCard | Provide a label, description and checked state. Set the same `radio_group` on mutually exclusive options inside a Fieldset. Omit it for independent checkboxes. |
+| Toast | Place near the affected content. Supply a status message, action and dismiss handler. The caller controls its lifetime so an undo action can stay available. |
 | Banner | Pair an icon and title with explanatory text. Enable dismissal for optional information. |
 | Theme, Toolbar | Scope assets and styles, then align header children. |
 | Icon, Avatar | Render decorative SVG symbols and initials beside text. Choose a Tone and avatar size explicitly when needed. |

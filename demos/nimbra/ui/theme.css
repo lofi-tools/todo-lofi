@@ -449,6 +449,8 @@
     sans-serif;
   padding: 5px 10px;
   min-height: var(--control-height);
+}
+:where(.nimbra) .field textarea {
   resize: vertical;
 }
 :where(.nimbra) .field :is(input, textarea, select):focus {
@@ -988,5 +990,47 @@
   padding: 2px;
 }
 :where(.nimbra) .banner > button .icon {
+  transform: rotate(45deg);
+}
+
+:where(.nimbra) .selectable-card {
+  display: flex;
+  padding: 12px;
+  gap: var(--space-row);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+}
+:where(.nimbra) .selectable-card:has(:checked) {
+  background: var(--selected);
+  border-color: var(--purple);
+}
+:where(.nimbra) .selectable-card:hover:not(:has(:disabled)) {
+  border-color: var(--purple);
+}
+:where(.nimbra) .selectable-card > span {
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+  line-height: 1.4;
+}
+:where(.nimbra) .selectable-card strong {
+  color: var(--paper);
+  font-weight: 500;
+}
+:where(.nimbra) .toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-row);
+  padding: 6px 10px 6px 14px;
+  background: var(--surface);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-card);
+  color: var(--paper);
+}
+:where(.nimbra) .toast > [role="status"] {
+  flex: 1;
+}
+:where(.nimbra) .toast > .icon-button:last-child .icon {
   transform: rotate(45deg);
 }

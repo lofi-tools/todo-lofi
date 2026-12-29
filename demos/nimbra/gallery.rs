@@ -1,10 +1,11 @@
 use dioxus::{desktop, prelude::*};
 use nimbra_ui::{
     AccordionItem, Avatar, AvatarGroup, Badge, Banner, Button, ButtonGroup, ButtonVariant, Card,
-    Checkbox, DescriptionList, Dialog, DialogTrigger, Divider, EmptyState, Fieldset, Icon,
-    KeyChord, Notice, NumberInput, Pagination, Progress, Radio, SegmentedControl, Select, Slider,
-    SortDirection, SortHeader, Status, SwatchPicker, Switch, TabItem, Table, Tabs, TagGroup,
-    TagsInput, TextArea, TextField, ToggleButton, Tone, Toolbar,
+    Checkbox, DateField, DescriptionList, Dialog, DialogTrigger, Divider, EmptyState, Fieldset,
+    Icon, KeyChord, Notice, NumberInput, Pagination, Progress, Radio, SegmentedControl, Select,
+    SelectableCard, Slider, SortDirection, SortHeader, Status, SwatchPicker, Switch, TabItem,
+    Table, Tabs, TagGroup, TagsInput, TextArea, TextField, TimeField, Toast, ToggleButton, Tone,
+    Toolbar,
 };
 
 #[component]
@@ -50,6 +51,13 @@ pub fn Gallery() -> Element {
                             },
                         },
                         TabItem {
+                            label: "Reminders",
+                            icon: "clock",
+                            content: rsx! {
+                                Reminders {}
+                            },
+                        },
+                        TabItem {
                             label: "Guide",
                             icon: "file-text",
                             content: rsx! {
@@ -58,6 +66,119 @@ pub fn Gallery() -> Element {
                         },
                     ],
                 }
+            }
+        }
+    }
+}
+
+#[derive(Clone, PartialEq)]
+struct Reminder {
+    when: String,
+    include_preview: bool,
+}
+
+#[component]
+fn Reminders() -> Element {
+    let mut custom = use_signal(|| false);
+    let mut date = use_signal(String::new);
+    let mut time = use_signal(|| "09:00".to_string());
+    let mut include_preview = use_signal(|| true);
+    let mut applied = use_signal(|| Reminder {
+        when: "Tomorrow at 09:00".into(),
+        include_preview: true,
+    });
+    let mut previous = use_signal(|| None::<Reminder>);
+    let draft = Reminder {
+        when: if custom() {
+            format!("{} at {}", date(), time())
+        } else {
+            "Tomorrow at 09:00".into()
+        },
+        include_preview: include_preview(),
+    };
+    let incomplete = custom() && (date.read().is_empty() || time.read().is_empty());
+    let current = applied();
+    rsx! {
+        div { class: "examples-grid",
+            Card {
+                h2 { "Reminder settings" }
+                Fieldset { legend: "When",
+                    div { class: "reminder-fields",
+                        for (is_custom, label, description) in [(false, "Tomorrow", "09:00 local time"), (true, "Custom", "Pick a date and time")] {
+                            SelectableCard {
+                                label,
+                                description,
+                                radio_group: "reminder-time",
+                                checked: custom() == is_custom,
+                                onchange: move |_| custom.set(is_custom),
+                            }
+                        }
+                    }
+                }
+                if custom() {
+                    div { class: "reminder-fields",
+                        DateField {
+                            label: "Date",
+                            value: date(),
+                            oninput: move |value| date.set(value),
+                        }
+                        TimeField {
+                            label: "Time",
+                            value: time(),
+                            oninput: move |value| time.set(value),
+                        }
+                    }
+                }
+                SelectableCard {
+                    label: "Show message preview",
+                    description: "Include the first line below the subject.",
+                    checked: include_preview(),
+                    onchange: move |checked| include_preview.set(checked),
+                }
+                Button {
+                    variant: ButtonVariant::Primary,
+                    disabled: incomplete || draft == current,
+                    onclick: move |_| {
+                        previous.set(Some(applied()));
+                        applied.set(draft.clone());
+                    },
+                    "Update preview"
+                }
+            }
+            div { class: "reminder-preview",
+                Card {
+                    h2 { "Reminder preview" }
+                    div { class: "example-row",
+                        Icon { name: "clock", tone: Tone::Purple }
+                        "{current.when}"
+                    }
+                    Divider {}
+                    if let Some(mail) = crate::MAIL.first() {
+                        div { class: "example-row",
+                            Avatar { initials: mail.initials, color: mail.color }
+                            "{mail.sender}"
+                        }
+                        strong { "{mail.subject}" }
+                        if current.include_preview {
+                            p { "{mail.preview}" }
+                        }
+                    }
+                }
+                if let Some(saved) = previous() {
+                    Toast {
+                        message: "Preview updated",
+                        ondismiss: move |_| previous.set(None),
+                        Button {
+                            variant: ButtonVariant::Ghost,
+                            onclick: move |_| {
+                                applied.set(saved.clone());
+                                previous.set(None);
+                            },
+                            "Undo"
+                        }
+                    }
+                }
+                p { "This example won’t schedule a notification." }
             }
         }
     }

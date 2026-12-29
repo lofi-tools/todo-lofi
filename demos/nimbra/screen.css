@@ -276,3 +276,13 @@ main.gallery {
   min-height: var(--control-height);
   gap: var(--space-row);
 }
+.gallery .reminder-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-row);
+}
+.gallery .reminder-preview {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}

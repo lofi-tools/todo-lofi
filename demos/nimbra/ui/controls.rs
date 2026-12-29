@@ -314,3 +314,95 @@ pub fn Kbd(children: Element) -> Element {
         kbd { {children} }
     }
 }
+
+#[component]
+pub fn DateField(
+    label: String,
+    value: String,
+    #[props(default)] disabled: bool,
+    oninput: EventHandler<String>,
+) -> Element {
+    temporal_field("date", label, value, disabled, oninput)
+}
+
+#[component]
+pub fn TimeField(
+    label: String,
+    value: String,
+    #[props(default)] disabled: bool,
+    oninput: EventHandler<String>,
+) -> Element {
+    temporal_field("time", label, value, disabled, oninput)
+}
+
+fn temporal_field(
+    kind: &'static str,
+    label: String,
+    value: String,
+    disabled: bool,
+    oninput: EventHandler<String>,
+) -> Element {
+    rsx! {
+        label { class: "field",
+            "{label}"
+            input {
+                r#type: kind,
+                value,
+                disabled,
+                oninput: move |event| oninput.call(event.value()),
+            }
+        }
+    }
+}
+
+#[component]
+pub fn SelectableCard(
+    label: String,
+    description: String,
+    radio_group: Option<String>,
+    checked: bool,
+    #[props(default)] disabled: bool,
+    onchange: EventHandler<bool>,
+) -> Element {
+    let kind = if radio_group.is_some() {
+        "radio"
+    } else {
+        "checkbox"
+    };
+    rsx! {
+        label { class: "choice selectable-card",
+            input {
+                r#type: kind,
+                name: radio_group,
+                checked,
+                disabled,
+                onchange: move |event| onchange.call(event.checked()),
+            }
+            span {
+                strong { "{label}" }
+                span { "{description}" }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Toast(
+    message: String,
+    #[props(default = "check")] icon: &'static str,
+    ondismiss: EventHandler<()>,
+    children: Element,
+) -> Element {
+    rsx! {
+        div { class: "toast",
+            crate::Icon { name: icon, tone: crate::Tone::Mint }
+            span { role: "status", "{message}" }
+            {children}
+            crate::IconButton {
+                icon: "plus",
+                label: "Dismiss notification",
+                onclick: move |_| ondismiss.call(()),
+            }
+        }
+    }
+}
