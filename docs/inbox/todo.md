@@ -49,7 +49,7 @@ Example pickup test. Project A is at its limit. A has a priority-100 task. Proje
 
 ## Next task to refine
 
-Start with **BASE-01**. The first implementation decision is whether the shared UI crate and a Dioxus desktop target can both join the root Cargo workspace without changing Shepherd's dependency stack. Record the dependency proof before moving code. The first user-facing test is [M1](#m1)'s capture and restart walkthrough.
+Next is **BASE-02**. Move the UI library into the root workspace using the [BASE-01 dependency proof](#base-01). Decide which components belong to the shared library and which should remain demo-specific. The first user-facing test is [M1](#m1)'s capture and restart walkthrough.
 
 ## How to work through this list
 
@@ -88,7 +88,7 @@ Start with a compact list and a details area that can close. These surfaces can 
 
 ### Foundation
 
-- [ ] **BASE-01** Resolve Cargo workspace placement for the new app (proposed path `apps/inbox`). Prove a minimal Dioxus desktop target and the existing Nimbra demo resolve together. Record the dependency solution and check that Shepherd still resolves.
+- [x] **BASE-01** Resolve Cargo workspace placement for the new app at `apps/inbox`. Prove a minimal Dioxus desktop target and the existing Nimbra demo resolve together. Record the [dependency solution](#base-01) and check that Shepherd still resolves.
 - [ ] **BASE-02** Extract Nimbra's reusable theme and components to a dedicated workspace crate. Both the demo and new app must use the same Rust types, CSS tokens, icons and fonts. Keep inbox data and gallery examples in the demo.
 - [ ] **BASE-03** Bring up the Dioxus window, native controls, draggable header, keyboard focus and compact light-on-dark surfaces. Check at narrow and regular sizes alongside Nimbra.
 - [ ] **BASE-04** Choose durable local storage and add a versioned schema. Prove create, read, update and reopen in a temporary profile. Keep demo content and real user records separate.
@@ -253,7 +253,25 @@ Use the [feature map](../taskstream/feature-map.md) for exact prior behavior. Th
 
 ## Repository integration notes
 
-- The existing [Nimbra UI crate](../../demos/nimbra/ui/Cargo.toml) belongs to the [demo's nested workspace](../../demos/nimbra/Cargo.toml). The [root manifest](../../Cargo.toml) excludes the demo because of a Cocoa version conflict with desktop-tauri. First try a shared root member such as `libs/nimbra-ui`, consumed by path from the demo and Inbox. Prove Cargo resolution for both before moving files. If the desktop shell remains incompatible, document the specific conflict and choose the narrowest workspace separation that still shares one UI crate. Avoid forking the theme.
+<a id="base-01"></a>
+### BASE-01 · Cargo workspace decision
+
+[Inbox](../../apps/inbox/Cargo.toml) owns a desktop workspace with the [Nimbra demo](../../demos/nimbra/Cargo.toml) and, until BASE-02, [nimbra-ui](../../demos/nimbra/ui/Cargo.toml). Both binaries use the same Dioxus 0.7.10 and UI source. Moving the demo lockfile to `apps/inbox/Cargo.lock` added only the Inbox package. The [root workspace](../../Cargo.toml) keeps its existing lockfile and Shepherd dependencies.
+
+An isolated Cargo resolution with Inbox as a root member failed. Dioxus Desktop 0.7.10 requires Cocoa ^0.26.1. The desktop-tauri demo pins 0.26.0. Raising that pin in the experiment exposed the same exact 0.26.0 requirement in gpui-pre-macos 0.3.4. The installed Wry 0.53.5 and 0.55.1 manifests also pin different WebKitGTK releases (2.0.1 and 2.0.2).
+
+For BASE-02, the isolated copy successfully resolved `libs/nimbra-ui` as a root member with Dioxus's library feature only. Both desktop targets consumed it by path and Shepherd still resolved. Move the source once, remove its temporary desktop workspace membership and package workspace pointer, and change the single desktop workspace dependency path. Review the root lockfile changes then, including the WebAssembly dependency updates observed in the experiment.
+
+Run these checks from the repository root. The root workspace test command alone does not compile the Dioxus binaries.
+
+```sh
+direnv exec . cargo build --locked --manifest-path apps/inbox/Cargo.toml --workspace --target-dir .cache/nimbra/target
+direnv exec . cargo tree --locked -p shepherd --depth 0
+direnv exec . cargo run --locked --manifest-path apps/inbox/Cargo.toml --target-dir .cache/nimbra/target
+```
+
+### Existing code to reuse
+
 - [Nimbra's design notes](../../demos/nimbra/DESIGN.md) and [gallery](../../demos/nimbra/gallery.rs) provide the appearance and interaction baseline. Separate generic theme and controls from mail-specific state. Reuse an existing component before adding one.
 - [Taskstream storage](../../libs/storage/src/lib.rs) has useful task and relation semantics. Evaluate reusable code independently of its GPUI app. The desktop entry point currently seeds an in-memory database, which cannot satisfy restart persistence.
 - [Shepherd's goal](../../apps/shepherd/docs/spec/goal.md), [workspace UI](../../apps/shepherd/docs/spec/workspace-ui.md), [commands](../../libs/shep-core/src/commands.rs), [task states](../../libs/shep-core/src/tasks.rs) and [core](../../libs/shep-core/src/shep_core.rs) describe the existing execution side. Internal Rust commands are integration candidates, not an existing cross-app transport. Shepherd's `ready` means a session can take input. Inbox's released status means a spec can be claimed. Neither means the change passed automated review.

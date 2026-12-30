@@ -1,7 +1,9 @@
 # Nimbra inbox demo
 
-Run from the repository root on macOS. This crate uses a separate lockfile because
-the Tauri demo pins an incompatible version of cocoa.
+Run from the repository root on macOS. The demo shares the
+[Inbox desktop workspace](../../apps/inbox/Cargo.toml) and its lockfile.
+The [workspace decision](../../docs/inbox/todo.md#base-01) explains why the
+desktop targets resolve separately from Shepherd.
 
 ```sh
 nimbra

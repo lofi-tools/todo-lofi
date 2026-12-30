@@ -8,7 +8,8 @@ members = ["apps/*", "apps/shepherd/src-tauri", "libs/*", "demos/*"]
 # are pnpm/Astro packages. Excluded explicitly so `cargo check --workspace`
 # never walks their trees.
 exclude = [
-    # Dioxus requires a newer cocoa than desktop-tauri pins.
+    # Dioxus desktop and GPUI/Tauri require incompatible Cocoa and WebKitGTK versions.
+    "apps/inbox",
     "demos/nimbra",
     "libs/web-design-system",
     "libs/web-test-guards",

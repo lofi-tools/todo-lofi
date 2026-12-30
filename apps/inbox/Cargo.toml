@@ -1,0 +1,24 @@
+[package]
+name = "inbox"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "inbox"
+path = "main.rs"
+
+[dependencies]
+dioxus = { workspace = true, features = ["desktop"] }
+nimbra-ui.workspace = true
+
+[workspace]
+resolver = "2"
+members = ["../../demos/nimbra", "../../demos/nimbra/ui"]
+
+[workspace.dependencies]
+dioxus = "0.7"
+nimbra-ui = { path = "../../demos/nimbra/ui" }
+
+[profile.dev]
+debug = 0
